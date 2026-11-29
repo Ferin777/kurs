@@ -1,0 +1,15 @@
+[
+  {
+    "Name": "Новый профиль",
+    "Projects": [
+      {
+        "Path": "src\\CurrencyExchange.Server\\CurrencyExchange.Server.csproj",
+        "Action": "Start"
+      },
+      {
+        "Path": "src\\CurrencyExchange.Client\\CurrencyExchange.Client.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
