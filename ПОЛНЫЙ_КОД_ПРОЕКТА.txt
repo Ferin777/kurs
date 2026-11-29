@@ -1,0 +1,4855 @@
+﻿=== ПОЛНЫЙ ИСХОДНЫЙ КОД ПРОЕКТА CurrencyExchange ===
+Всего файлов: 86
+Дата: 29.11.2026 15:32
+
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Branding\AppBrand.cs
+// ======================================================================
+namespace CurrencyExchange.Client.Branding;
+
+public static class AppBrand
+{
+    public const string ProductName = "ОбменПро";
+    public const string ProductFullName = "ОбменПро — автоматизированная система валютно-обменных операций";
+    public const string ProductVersion = "1.0.0";
+
+    public const string BankShortName = "ОАО «ПКБ»";
+    public const string BankFullName = "ОАО «Полесский коммерческий банк»";
+    public const string BankAddress = "225710, Республика Беларусь, г. Пинск, ул. Днепровской флотилии, 23";
+    public const string BankPhone = "+375 (165) 31-22-33";
+    public const string BankEmail = "info@pcb.by";
+    public const string BankWebsite = "https://pcb.by";
+    public const string BankLicense = "Лицензия Национального банка Республики Беларусь № 47 от 15.03.2019";
+    public const string BankUNP = "УНП 200123456";
+
+    public static string WindowTitle(string section) => $"{ProductName} — {section} — {BankShortName}";
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Dialogs\AboutForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Branding;
+
+namespace CurrencyExchange.Client.Dialogs;
+
+public sealed class AboutForm : Form
+{
+    public AboutForm()
+    {
+        Text = "О программе";
+        ClientSize = new Size(600, 500);
+        MinimumSize = new Size(600, 500);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            Padding = new Padding(20)
+        };
+
+        void Add(string text, Font? font = null, Color? color = null, int? height = null)
+        {
+            var lbl = new Label
+            {
+                Text = text,
+                AutoSize = true,
+                Dock = DockStyle.Fill,
+                Font = font ?? new Font("Segoe UI", 9),
+                ForeColor = color ?? SystemColors.ControlText,
+                Padding = new Padding(0, 4, 0, 4)
+            };
+            if (height.HasValue)
+            {
+                lbl.AutoSize = false;
+                lbl.Height = height.Value;
+            }
+            layout.Controls.Add(lbl);
+        }
+
+        Add(AppBrand.ProductFullName, new Font("Segoe UI", 13, FontStyle.Bold));
+        Add($"Версия {AppBrand.ProductVersion}", color: Color.Gray);
+        Add("");
+
+        Add("Организация-владелец:", new Font("Segoe UI", 9, FontStyle.Bold));
+        Add(AppBrand.BankFullName);
+        Add(AppBrand.BankAddress);
+        Add($"Телефон: {AppBrand.BankPhone}   |   E-mail: {AppBrand.BankEmail}");
+        Add($"Сайт: {AppBrand.BankWebsite}");
+        Add($"{AppBrand.BankLicense}");
+        Add(AppBrand.BankUNP);
+        Add("");
+
+        Add("Разработано:", new Font("Segoe UI", 9, FontStyle.Bold));
+        Add("УО «Полесский государственный университет»");
+        Add("Дисциплина «Программирование сетевых приложений»");
+        Add("Курсовой проект, 2026 г.");
+        Add("");
+
+        Add($"© {DateTime.Now.Year} {AppBrand.BankFullName}. Все права защищены.",
+            color: Color.Gray, height: 24);
+
+        var btn = new Button { Text = "Закрыть", DialogResult = DialogResult.OK, Dock = DockStyle.Bottom, Height = 40 };
+        Controls.Add(layout);
+        Controls.Add(btn);
+        AcceptButton = btn;
+        CancelButton = btn;
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Dialogs\CreateClientForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Dialogs;
+
+public sealed class CreateClientForm : Form
+{
+    private readonly ApiClient _api;
+    private readonly TextBox _fullName = new();
+    private readonly TextBox _passport = new();
+    private readonly TextBox _phone = new();
+    private readonly TextBox _email = new();
+    private readonly Button _save = new() { Text = "Создать" };
+
+    public CreateClientForm(ApiClient api)
+    {
+        _api = api;
+        Text = "Новый клиент";
+        ClientSize = new Size(400, 260);
+        MinimumSize = new Size(400, 260);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 5, Padding = new Padding(16) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int i = 0; i < 4; i++)
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+
+        void Row(int r, string label, Control c)
+        {
+            layout.Controls.Add(new Label
+            {
+                Text = label,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Dock = DockStyle.Fill
+            }, 0, r);
+            c.Dock = DockStyle.Fill;
+            layout.Controls.Add(c, 1, r);
+        }
+
+        Row(0, "ФИО*:", _fullName);
+        Row(1, "Паспорт:", _passport);
+        Row(2, "Телефон:", _phone);
+        Row(3, "E-mail:", _email);
+        _save.Dock = DockStyle.Fill;
+        layout.Controls.Add(_save, 1, 4);
+
+        _save.Click += async (_, _) => await SaveAsync();
+        Controls.Add(layout);
+        AcceptButton = _save;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_fullName.Text))
+        {
+            MessageBox.Show(this, "ФИО обязательно.", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _save.Enabled = false;
+        try
+        {
+            await _api.SendAsync<CreateClientResponse>(
+                CommandNames.CreateClient,
+                new CreateClientRequest(_fullName.Text, _passport.Text, _phone.Text, _email.Text));
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _save.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Dialogs\CreateOperationForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Forms;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Enums;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Dialogs;
+
+public sealed class CreateOperationForm : Form
+{
+    private readonly ApiClient _api;
+    private readonly ComboBox _client = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _currency = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _type = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly NumericUpDown _amount = new() { DecimalPlaces = 2, Minimum = 0.01m, Maximum = 1_000_000_000m, Increment = 100m };
+    private readonly Label _rateValue = new() { Text = "—", Font = new Font("Segoe UI", 11, FontStyle.Bold), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly Label _totalValue = new() { Text = "—", Font = new Font("Segoe UI", 11, FontStyle.Bold), ForeColor = Color.DarkGreen, Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleLeft };
+    private readonly TextBox _comment = new();
+    private readonly Button _save = new() { Text = "Выполнить операцию" };
+
+    private List<ExchangeRateDto> _rates = new();
+    private List<ClientDto> _clients = new();
+
+    public CreateOperationForm(ApiClient api)
+    {
+        _api = api;
+        Text = "Новая валютно-обменная операция";
+        ClientSize = new Size(480, 340);
+        MinimumSize = new Size(480, 340);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 8, Padding = new Padding(16) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 160));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int i = 0; i < 7; i++)
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+
+        void Row(int r, string label, Control c)
+        {
+            layout.Controls.Add(new Label
+            {
+                Text = label,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Dock = DockStyle.Fill
+            }, 0, r);
+            c.Dock = DockStyle.Fill;
+            layout.Controls.Add(c, 1, r);
+        }
+
+        Row(0, "Клиент:", _client);
+        Row(1, "Валюта:", _currency);
+        Row(2, "Тип операции:", _type);
+        Row(3, "Сумма в валюте:", _amount);
+        Row(4, "Курс:", _rateValue);
+        Row(5, "Сумма к оплате:", _totalValue);
+        Row(6, "Комментарий:", _comment);
+        _save.Dock = DockStyle.Fill;
+        layout.Controls.Add(_save, 1, 7);
+
+        _currency.SelectedIndexChanged += (_, _) => UpdatePreview();
+        _type.SelectedIndexChanged += (_, _) => UpdatePreview();
+        _amount.ValueChanged += (_, _) => UpdatePreview();
+        _save.Click += async (_, _) => await SaveAsync();
+
+        Controls.Add(layout);
+        AcceptButton = _save;
+
+        Load += async (_, _) => await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            _rates = (await _api.SendAsync<GetRatesResponse>(CommandNames.GetRates, null)).Rates.ToList();
+
+            // ВАЖНО: GetClientsRequest теперь (Search, IncludeArchived, Limit)
+            // Раньше было (Search, Limit) — вот откуда была ошибка int→bool.
+            _clients = (await _api.SendAsync<GetClientsResponse>(
+                CommandNames.GetClients,
+                new GetClientsRequest(null, IncludeArchived: false, Limit: 500))).Clients.ToList();
+
+            _currency.Items.Clear();
+            foreach (var r in _rates) _currency.Items.Add($"{r.CurrencyCode} — {r.CurrencyName}");
+            if (_rates.Count > 0) _currency.SelectedIndex = 0;
+
+            _client.Items.Clear();
+            _client.Items.Add("(без клиента)");
+            foreach (var c in _clients) _client.Items.Add($"{c.FullName} (ID {c.Id})");
+            _client.SelectedIndex = 0;
+
+            _type.Items.Clear();
+            _type.Items.Add("Покупка валюты банком");
+            _type.Items.Add("Продажа валюты банком");
+            _type.SelectedIndex = 0;
+
+            UpdatePreview();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Close();
+        }
+    }
+
+    private void UpdatePreview()
+    {
+        if (_currency.SelectedIndex < 0 || _rates.Count == 0 || _type.SelectedIndex < 0) return;
+        var rate = _rates[_currency.SelectedIndex];
+        var applied = _type.SelectedIndex == 0 ? rate.BuyRate : rate.SellRate;
+        _rateValue.Text = applied.ToString("N4");
+        _totalValue.Text = (_amount.Value * applied).ToString("N2") + " BYN";
+    }
+
+    private async Task SaveAsync()
+    {
+        _save.Enabled = false;
+        try
+        {
+            var rate = _rates[_currency.SelectedIndex];
+            var type = _type.SelectedIndex == 0 ? OperationType.Buy : OperationType.Sell;
+            int? clientId = _client.SelectedIndex > 0 ? _clients[_client.SelectedIndex - 1].Id : null;
+
+            var resp = await _api.SendAsync<CreateOperationResponse>(
+                CommandNames.CreateOperation,
+                new CreateOperationRequest(clientId, rate.CurrencyId, type, _amount.Value, _comment.Text));
+
+            if (MessageBox.Show(this, "Операция успешно проведена. Распечатать квитанцию?", "Успех",
+                MessageBoxButtons.YesNo, MessageBoxIcon.Question) == DialogResult.Yes)
+            {
+                using var dlg = new ReceiptForm(resp.Operation);
+                dlg.ShowDialog(this);
+            }
+
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _save.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Dialogs\CreateUserForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Dialogs;
+
+public sealed class CreateUserForm : Form
+{
+    private readonly ApiClient _api;
+    private readonly TextBox _login = new();
+    private readonly TextBox _password = new() { UseSystemPasswordChar = true };
+    private readonly TextBox _fullName = new();
+    private readonly ComboBox _role = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Button _save = new() { Text = "Создать" };
+    private List<RoleDto> _roles = new();
+
+    public CreateUserForm(ApiClient api)
+    {
+        _api = api;
+        Text = "Новый пользователь";
+        ClientSize = new Size(400, 260);
+        MinimumSize = new Size(400, 260);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 5, Padding = new Padding(16) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 110));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int i = 0; i < 4; i++)
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+
+        void Row(int r, string label, Control c)
+        {
+            layout.Controls.Add(new Label
+            {
+                Text = label,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Dock = DockStyle.Fill
+            }, 0, r);
+            c.Dock = DockStyle.Fill;
+            layout.Controls.Add(c, 1, r);
+        }
+
+        Row(0, "Логин*:", _login);
+        Row(1, "Пароль*:", _password);
+        Row(2, "ФИО*:", _fullName);
+        Row(3, "Роль:", _role);
+        _save.Dock = DockStyle.Fill;
+        layout.Controls.Add(_save, 1, 4);
+
+        _save.Click += async (_, _) => await SaveAsync();
+        Controls.Add(layout);
+        AcceptButton = _save;
+        Load += async (_, _) => await LoadRolesAsync();
+    }
+
+    private async Task LoadRolesAsync()
+    {
+        try
+        {
+            _roles = (await _api.SendAsync<GetRolesResponse>(CommandNames.GetRoles, null)).Roles.ToList();
+            _role.Items.Clear();
+            foreach (var r in _roles) _role.Items.Add(r.Name);
+            if (_roles.Count > 0) _role.SelectedIndex = 0;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_login.Text) || string.IsNullOrEmpty(_password.Text) || string.IsNullOrWhiteSpace(_fullName.Text))
+        {
+            MessageBox.Show(this, "Заполните логин, пароль и ФИО.", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        _save.Enabled = false;
+        try
+        {
+            var roleId = _roles[_role.SelectedIndex].Id;
+            await _api.SendAsync<UserDto>(
+                CommandNames.CreateUser,
+                new CreateUserRequest(_login.Text, _password.Text, _fullName.Text, roleId));
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _save.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Dialogs\UpdateRateForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Dialogs;
+
+public sealed class UpdateRateForm : Form
+{
+    private readonly ApiClient _api;
+    private readonly ExchangeRateDto _rate;
+    private readonly NumericUpDown _buy = new() { DecimalPlaces = 4, Maximum = 100000, Minimum = 0.0001m, Increment = 0.01m };
+    private readonly NumericUpDown _sell = new() { DecimalPlaces = 4, Maximum = 100000, Minimum = 0.0001m, Increment = 0.01m };
+    private readonly Button _save = new() { Text = "Сохранить" };
+
+    public UpdateRateForm(ApiClient api, ExchangeRateDto rate)
+    {
+        _api = api;
+        _rate = rate;
+        Text = $"Курс {rate.CurrencyCode} — {rate.CurrencyName}";
+        ClientSize = new Size(400, 240);
+        MinimumSize = new Size(400, 240);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        _buy.Value = rate.BuyRate;
+        _sell.Value = rate.SellRate;
+
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 4, Padding = new Padding(16) };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 140));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));      // Buy
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));      // Sell
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));      // spacer
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));      // Save
+
+        void Row(int r, string label, Control c)
+        {
+            layout.Controls.Add(new Label
+            {
+                Text = label,
+                TextAlign = ContentAlignment.MiddleLeft,
+                Dock = DockStyle.Fill
+            }, 0, r);
+            c.Dock = DockStyle.Fill;
+            layout.Controls.Add(c, 1, r);
+        }
+
+        Row(0, "Курс покупки:", _buy);
+        Row(1, "Курс продажи:", _sell);
+        _save.Dock = DockStyle.Fill;
+        layout.Controls.Add(_save, 1, 3);
+
+        _save.Click += async (_, _) => await SaveAsync();
+        Controls.Add(layout);
+        AcceptButton = _save;
+    }
+
+    private async Task SaveAsync()
+    {
+        _save.Enabled = false;
+        try
+        {
+            await _api.SendAsync<UpdateRateResponse>(
+                CommandNames.UpdateRate,
+                new UpdateRateRequest(_rate.CurrencyId, _buy.Value, _sell.Value));
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _save.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Dialogs\VoidOperationForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+
+namespace CurrencyExchange.Client.Dialogs;
+
+public sealed class VoidOperationForm : Form
+{
+    private readonly ApiClient _api;
+    private readonly OperationDto _op;
+    private readonly TextBox _reason = new() { Multiline = true, Height = 80 };
+    private readonly Button _save = new() { Text = "Аннулировать операцию" };
+
+    public VoidOperationForm(ApiClient api, OperationDto op)
+    {
+        _api = api;
+        _op = op;
+        Text = "Аннулирование операции";
+        ClientSize = new Size(500, 320);
+        MinimumSize = new Size(500, 320);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterParent;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        var info =
+            $"Номер:           {op.OperationNumber}\n" +
+            $"Дата:            {op.CreatedAt.ToLocalTime():dd.MM.yyyy HH:mm}\n" +
+            $"Клиент:          {op.ClientFullName ?? "—"}\n" +
+            $"Тип:             {(op.Type == Shared.Enums.OperationType.Buy ? "Покупка" : "Продажа")}\n" +
+            $"Сумма:           {op.Amount:N2} {op.CurrencyCode}\n" +
+            $"Курс:            {op.Rate:N4}\n" +
+            $"Сумма BYN:       {op.AmountByn:N2}\n" +
+            $"Оператор:        {op.UserLogin}";
+
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, Padding = new Padding(16) };
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 180));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+
+        layout.Controls.Add(new Label
+        {
+            Text = info,
+            Font = new Font("Consolas", 9),
+            Dock = DockStyle.Fill,
+            AutoSize = false
+        });
+        layout.Controls.Add(new Label
+        {
+            Text = "Причина аннулирования (обязательно, не менее 5 символов):",
+            Font = new Font("Segoe UI", 9, FontStyle.Bold),
+            AutoSize = true
+        });
+        _reason.Dock = DockStyle.Fill;
+        layout.Controls.Add(_reason);
+        _save.Dock = DockStyle.Fill;
+        layout.Controls.Add(_save);
+
+        Controls.Add(layout);
+        AcceptButton = _save;
+        _save.Click += async (_, _) => await SaveAsync();
+    }
+
+    private async Task SaveAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_reason.Text) || _reason.Text.Trim().Length < 5)
+        {
+            MessageBox.Show(this, "Укажите причину аннулирования (не менее 5 символов).",
+                "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        var confirm = MessageBox.Show(this,
+            $"Аннулировать операцию {_op.OperationNumber}?\n\n" +
+            "Операция останется в журнале со статусом «Аннулирована» и не будет учитываться в отчётах.\n" +
+            "Отменить это действие невозможно.",
+            "Подтверждение",
+            MessageBoxButtons.YesNo, MessageBoxIcon.Warning);
+
+        if (confirm != DialogResult.Yes) return;
+
+        _save.Enabled = false;
+        try
+        {
+            await _api.SendAsync<OperationDto>(
+                CommandNames.VoidOperation,
+                new VoidOperationRequest(_op.Id, _reason.Text.Trim()));
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _save.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Forms\CalculatorForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Branding;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Forms;
+
+public sealed class CalculatorForm : Form
+{
+    private readonly DataGridView _ratesGrid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AutoGenerateColumns = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false,
+        RowHeadersVisible = false
+    };
+
+    private readonly ComboBox _currencyBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
+    private readonly NumericUpDown _amountBox = new() { DecimalPlaces = 2, Maximum = 1_000_000_000m, Increment = 100m, Width = 280 };
+    private readonly ComboBox _directionBox = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 280 };
+    private readonly Label _resultLabel = new() { AutoSize = false, Height = 50, TextAlign = ContentAlignment.MiddleLeft, Font = new Font("Segoe UI", 16, FontStyle.Bold), ForeColor = Color.DarkGreen };
+
+    private readonly Button _connectBtn = new() { Text = "Обновить курсы", AutoSize = true, MinimumSize = new Size(150, 40) };
+    private readonly Button _closeBtn = new() { Text = "Закрыть", AutoSize = true, MinimumSize = new Size(120, 40) };
+    private readonly Label _statusLabel = new() { Text = "Загрузка курсов...", ForeColor = Color.Gray, Dock = DockStyle.Bottom, Height = 28, TextAlign = ContentAlignment.MiddleLeft, Padding = new Padding(16, 0, 0, 0) };
+
+    private ApiClient? _api;
+    private List<ExchangeRateDto> _rates = new();
+
+    public CalculatorForm()
+    {
+        Text = $"{AppBrand.ProductName} — Калькулятор обмена";
+        Width = 850;
+        Height = 780;
+        MinimumSize = new Size(750, 650);
+        StartPosition = FormStartPosition.CenterScreen;
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+
+        var header = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 60,
+            BackColor = Color.FromArgb(0, 63, 110),
+            Padding = new Padding(16, 8, 16, 8)
+        };
+        header.Controls.Add(new Label
+        {
+            Text = $"{AppBrand.BankFullName}  ·  Калькулятор обмена",
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 14, FontStyle.Bold),
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
+        });
+
+        _ratesGrid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.CurrencyCode), HeaderText = "Код", Width = 70 });
+        _ratesGrid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.CurrencyName), HeaderText = "Валюта", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+        _ratesGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "BuyDisplay", HeaderText = "Покупка", Width = 120 });
+        _ratesGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "SellDisplay", HeaderText = "Продажа", Width = 120 });
+        _ratesGrid.Columns.Add(new DataGridViewTextBoxColumn { Name = "PerLabel", HeaderText = "За", Width = 60 });
+
+        _ratesGrid.CellFormatting += (_, e) =>
+        {
+            if (e.RowIndex < 0) return;
+            if (_ratesGrid.Rows[e.RowIndex].DataBoundItem is not ExchangeRateDto r) return;
+
+            var colName = _ratesGrid.Columns[e.ColumnIndex].Name;
+            if (colName == "BuyDisplay")
+            {
+                e.Value = (r.BuyRate * r.RatePer).ToString("N4");
+                e.FormattingApplied = true;
+            }
+            else if (colName == "SellDisplay")
+            {
+                e.Value = (r.SellRate * r.RatePer).ToString("N4");
+                e.FormattingApplied = true;
+            }
+            else if (colName == "PerLabel")
+            {
+                e.Value = r.RatePer == 1 ? "1" : r.RatePer.ToString();
+                e.FormattingApplied = true;
+            }
+        };
+
+        var calcPanel = new TableLayoutPanel
+        {
+            Dock = DockStyle.Bottom,
+            Height = 280,
+            ColumnCount = 2,
+            RowCount = 5,
+            Padding = new Padding(24, 20, 24, 20)
+        };
+        calcPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 180));
+        calcPanel.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int i = 0; i < 4; i++)
+            calcPanel.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
+        calcPanel.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        void Row(int r, string label, Control c)
+        {
+            calcPanel.Controls.Add(new Label { Text = label, TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill, Font = new Font("Segoe UI", 11) }, 0, r);
+            c.Dock = DockStyle.Fill;
+            calcPanel.Controls.Add(c, 1, r);
+        }
+
+        Row(0, "Валюта:", _currencyBox);
+        Row(1, "Операция:", _directionBox);
+        Row(2, "Сумма:", _amountBox);
+        Row(3, "Итог:", _resultLabel);
+
+        var btnRow = new FlowLayoutPanel { AutoSize = true, Margin = new Padding(0, 12, 0, 0) };
+        btnRow.Controls.Add(_connectBtn);
+        btnRow.Controls.Add(_closeBtn);
+        calcPanel.Controls.Add(btnRow, 1, 4);
+
+        var disclaimer = new Label
+        {
+            Text = "Курсы носят информационный характер. Точный курс фиксируется в момент совершения операции.",
+            ForeColor = Color.Gray,
+            Font = new Font("Segoe UI", 8),
+            AutoSize = false,
+            Height = 24,
+            Dock = DockStyle.Bottom,
+            TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(24, 0, 0, 0)
+        };
+
+        Controls.Add(_ratesGrid);
+        Controls.Add(calcPanel);
+        Controls.Add(disclaimer);
+        Controls.Add(_statusLabel);
+        Controls.Add(header);
+
+        _directionBox.Items.Add("Покупка банком (сдаю валюту → получаю BYN)");
+        _directionBox.Items.Add("Продажа банком (покупаю валюту за BYN)");
+        _directionBox.SelectedIndex = 0;
+
+        _connectBtn.Click += async (_, _) => await ConnectAndLoadAsync();
+        _closeBtn.Click += (_, _) => Close();
+        _currencyBox.SelectedIndexChanged += (_, _) => Calculate();
+        _directionBox.SelectedIndexChanged += (_, _) => Calculate();
+        _amountBox.ValueChanged += (_, _) => Calculate();
+
+        Load += async (_, _) => await ConnectAndLoadAsync();
+        FormClosed += (_, _) => { _api?.Dispose(); _api = null; };
+    }
+
+    private async Task ConnectAndLoadAsync()
+    {
+        _connectBtn.Enabled = false;
+        _connectBtn.Text = "Загрузка...";
+        _statusLabel.Text = "Подключение к серверу...";
+        _statusLabel.ForeColor = Color.Gray;
+        try
+        {
+            _api?.Dispose();
+            _api = new ApiClient();
+            await _api.ConnectAsync("127.0.0.1", 5555);
+
+            var resp = await _api.SendAsync<GetRatesResponse>(CommandNames.GetPublicRates, null);
+            _rates = resp.Rates.ToList();
+
+            _ratesGrid.DataSource = null;
+            _ratesGrid.DataSource = _rates.ToList();
+
+            _currencyBox.Items.Clear();
+            foreach (var r in _rates)
+                _currencyBox.Items.Add($"{r.CurrencyCode} — {r.CurrencyName}");
+            
+            if (_rates.Count > 0)
+            {
+                _currencyBox.SelectedIndex = 0;
+                Calculate();
+            }
+
+            _statusLabel.Text = $"Курсы актуальны на {DateTime.Now:dd.MM.yyyy HH:mm}. Источник: API НБРБ.";
+            _statusLabel.ForeColor = Color.DarkGreen;
+        }
+        catch (Exception ex)
+        {
+            _statusLabel.ForeColor = Color.Firebrick;
+            _statusLabel.Text = "Сервер не запущен. Запустите приложение-сервер и попробуйте снова.";
+            MessageBox.Show(this, "Ошибка подключения: " + ex.Message + "\n\nУбедитесь, что сервер запущен.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        finally
+        {
+            _connectBtn.Enabled = true;
+            _connectBtn.Text = "Обновить курсы";
+        }
+    }
+
+    private void Calculate()
+    {
+        if (_currencyBox.SelectedIndex < 0 || _rates.Count == 0)
+        {
+            _resultLabel.Text = "";
+            return;
+        }
+
+        var rate = _rates[_currencyBox.SelectedIndex];
+        var amount = _amountBox.Value;
+
+        if (_directionBox.SelectedIndex == 0)
+        {
+            var byn = Math.Round(amount * rate.BuyRate, 2, MidpointRounding.AwayFromZero);
+            _resultLabel.Text = $"{byn:N2} BYN";
+            _statusLabel.Text = $"Курс покупки: {rate.BuyRate * rate.RatePer:N4} за {rate.RatePer} {rate.CurrencyCode}";
+            _statusLabel.ForeColor = Color.DarkGreen;
+        }
+        else
+        {
+            var byn = Math.Round(amount * rate.SellRate, 2, MidpointRounding.AwayFromZero);
+            _resultLabel.Text = $"{byn:N2} BYN";
+            _statusLabel.Text = $"Курс продажи: {rate.SellRate * rate.RatePer:N4} за {rate.RatePer} {rate.CurrencyCode}";
+            _statusLabel.ForeColor = Color.DarkGreen;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Forms\LoginForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Forms;
+
+public sealed class LoginForm : Form
+{
+    public ApiClient Api { get; }
+    public SessionDto? Session { get; private set; }
+
+    private readonly TextBox _hostBox = new() { Text = "127.0.0.1" };
+    private readonly NumericUpDown _portBox = new() { Minimum = 1, Maximum = 65535, Value = 5555 };
+    private readonly TextBox _loginBox = new() { Text = "admin" };
+    private readonly TextBox _passwordBox = new() { UseSystemPasswordChar = true };
+    private readonly Button _loginBtn = new() { Text = "Войти" };
+    private readonly Button _calcBtn = new() { Text = "Калькулятор обмена" };
+    private readonly Label _statusLabel = new() { Text = "", ForeColor = Color.Firebrick, Dock = DockStyle.Fill };
+
+    public LoginForm(ApiClient api)
+    {
+        Api = api;
+
+        Text = "Вход — Валютно-обменные операции";
+        ClientSize = new Size(420, 340);
+        MinimumSize = new Size(440, 400);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
+        StartPosition = FormStartPosition.CenterScreen;
+        MaximizeBox = false;
+        MinimizeBox = false;
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 2,
+            RowCount = 8,
+            Padding = new Padding(16)
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 100));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        for (int i = 0; i < 7; i++)
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 38));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+
+        void AddLabeled(string text, Control c, int row)
+        {
+            layout.Controls.Add(new Label { Text = text, TextAlign = ContentAlignment.MiddleLeft, Dock = DockStyle.Fill }, 0, row);
+            c.Dock = DockStyle.Fill;
+            layout.Controls.Add(c, 1, row);
+        }
+
+        AddLabeled("Сервер:", _hostBox, 0);
+        AddLabeled("Порт:", _portBox, 1);
+        AddLabeled("Логин:", _loginBox, 2);
+        AddLabeled("Пароль:", _passwordBox, 3);
+
+        _loginBtn.Dock = DockStyle.Fill;
+        layout.Controls.Add(_loginBtn, 1, 4);
+
+        _calcBtn.Dock = DockStyle.Fill;
+        layout.Controls.Add(_calcBtn, 1, 5);
+
+        layout.Controls.Add(_statusLabel, 0, 6);
+        layout.SetColumnSpan(_statusLabel, 2);
+
+        _loginBtn.Click += async (_, _) => await TryLoginAsync();
+        _calcBtn.Click += (_, _) =>
+        {
+            using var calc = new CalculatorForm();
+            calc.ShowDialog(this);
+        };
+        AcceptButton = _loginBtn;
+
+        Controls.Add(layout);
+    }
+
+    private async Task TryLoginAsync()
+    {
+        _loginBtn.Enabled = false;
+        _statusLabel.Text = "";
+        try
+        {
+            Api.Disconnect();
+            await Api.ConnectAsync(_hostBox.Text.Trim(), (int)_portBox.Value);
+
+            var resp = await Api.SendAsync<LoginResponse>(
+                CommandNames.Login,
+                new LoginRequest(_loginBox.Text.Trim(), _passwordBox.Text));
+
+            Api.SetToken(resp.Session.Token);
+            Session = resp.Session;
+            DialogResult = DialogResult.OK;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _statusLabel.Text = ex.Message;
+        }
+        finally
+        {
+            _loginBtn.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Forms\MainForm.cs
+// ======================================================================
+using CurrencyExchange.Client.Branding;
+using CurrencyExchange.Client.Dialogs;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Client.Tabs;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+
+namespace CurrencyExchange.Client.Forms;
+
+public sealed class MainForm : Form
+{
+    private readonly ApiClient _api;
+    private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
+    private readonly ToolStripButton _logoutBtn = new("Выйти") { Alignment = ToolStripItemAlignment.Right };
+
+    public bool LogoutRequested { get; private set; }
+
+    public MainForm(ApiClient api, SessionDto session)
+    {
+        _api = api;
+
+        Text = AppBrand.WindowTitle("Главное окно");
+        Width = 1320;
+        Height = 820;
+        MinimumSize = new Size(1024, 680);
+        StartPosition = FormStartPosition.CenterScreen;
+
+        // === Шапка с названием банка ===
+        var header = new Panel
+        {
+            Dock = DockStyle.Top,
+            Height = 56,
+            BackColor = Color.FromArgb(0, 63, 110),
+            Padding = new Padding(16, 8, 16, 8)
+        };
+        var brandLine = new Label
+        {
+            Text = $"{AppBrand.BankFullName}  ·  {AppBrand.ProductName}",
+            ForeColor = Color.White,
+            Font = new Font("Segoe UI", 13, FontStyle.Bold),
+            AutoSize = false,
+            Dock = DockStyle.Fill,
+            TextAlign = ContentAlignment.MiddleLeft
+        };
+        var version = new Label
+        {
+            Text = $"v{AppBrand.ProductVersion}",
+            ForeColor = Color.LightSteelBlue,
+            Font = new Font("Segoe UI", 9),
+            AutoSize = false,
+            Dock = DockStyle.Right,
+            Width = 80,
+            TextAlign = ContentAlignment.MiddleRight
+        };
+        header.Controls.Add(brandLine);
+        header.Controls.Add(version);
+
+        // === Меню ===
+        var menu = new MenuStrip();
+        var fileMenu = new ToolStripMenuItem("Файл");
+        fileMenu.DropDownItems.Add(new ToolStripMenuItem("Выйти", null, async (_, _) => await LogoutAsync()));
+        fileMenu.DropDownItems.Add(new ToolStripSeparator());
+        fileMenu.DropDownItems.Add(new ToolStripMenuItem("Закрыть приложение", null, (_, _) => Close()));
+
+        var helpMenu = new ToolStripMenuItem("Справка");
+        helpMenu.DropDownItems.Add(new ToolStripMenuItem("О программе", null, (_, _) =>
+        {
+            using var dlg = new AboutForm();
+            dlg.ShowDialog(this);
+        }));
+
+        menu.Items.Add(fileMenu);
+        menu.Items.Add(helpMenu);
+
+        // === Вкладки ===
+        _tabs.TabPages.Add(Page("Курсы валют", new RatesTab(_api, session.User)));
+        _tabs.TabPages.Add(Page("Клиенты", new ClientsTab(_api)));
+        _tabs.TabPages.Add(Page("Операции", new OperationsTab(_api, session.User)));
+
+        if (session.User.RoleName == RoleNames.Administrator)
+        {
+            _tabs.TabPages.Add(Page("Отчёты", new ReportsTab(_api, session.User)));
+            _tabs.TabPages.Add(Page("Пользователи", new UsersTab(_api)));
+        }
+
+        // === Статус-бар ===
+        var status = new StatusStrip();
+        status.Items.Add(new ToolStripStatusLabel(AppBrand.BankShortName) { Font = new Font("Segoe UI", 9, FontStyle.Bold) });
+        status.Items.Add(new ToolStripStatusLabel("|") { ForeColor = Color.Gray });
+        status.Items.Add(new ToolStripStatusLabel($"{session.User.FullName} ({session.User.RoleDisplayName})"));
+        status.Items.Add(new ToolStripStatusLabel("") { Spring = true });
+        status.Items.Add(_logoutBtn);
+
+        _logoutBtn.Click += async (_, _) => await LogoutAsync();
+
+        Controls.Add(_tabs);
+        Controls.Add(status);
+        Controls.Add(header);
+        Controls.Add(menu);
+        MainMenuStrip = menu;
+    }
+
+    private async Task LogoutAsync()
+    {
+        _logoutBtn.Enabled = false;
+        try
+        {
+            if (_api.IsConnected)
+                await _api.SendNoResultAsync(CommandNames.Logout, null);
+        }
+        catch
+        {
+            // Локальный выход выполняется всегда
+        }
+        finally
+        {
+            _api.SetToken(null);
+            _api.Disconnect();
+            LogoutRequested = true;
+            Close();
+        }
+    }
+
+    private static TabPage Page(string title, Control content)
+    {
+        var page = new TabPage(title) { Padding = new Padding(4) };
+        content.Dock = DockStyle.Fill;
+        page.Controls.Add(content);
+        return page;
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Forms\ReceiptForm.cs
+// ======================================================================
+using System.Drawing.Printing;
+using CurrencyExchange.Client.Reporting;
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Client.Forms;
+
+public sealed class ReceiptForm : Form
+{
+    private readonly string _receiptText;
+    private readonly PrintDocument _printDoc = new();
+
+    public ReceiptForm(OperationDto op)
+    {
+        _receiptText = ReceiptBuilder.Build(op);
+
+        Text = $"Квитанция по операции {op.OperationNumber}";
+        Width = 620;
+        Height = 640;
+        MinimumSize = new Size(560, 560);
+        StartPosition = FormStartPosition.CenterParent;
+
+        var preview = new TextBox
+        {
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Dock = DockStyle.Fill,
+            Font = new Font("Consolas", 10),
+            BackColor = Color.White,
+            Text = _receiptText,
+            WordWrap = false
+        };
+
+        var toolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(8)
+        };
+        var printBtn = new Button { Text = "Печать", AutoSize = true, MinimumSize = new Size(120, 36) };
+        var copyBtn  = new Button { Text = "Скопировать в буфер", AutoSize = true, MinimumSize = new Size(180, 36) };
+        var closeBtn = new Button { Text = "Закрыть", AutoSize = true, MinimumSize = new Size(100, 36) };
+        toolbar.Controls.Add(printBtn);
+        toolbar.Controls.Add(copyBtn);
+        toolbar.Controls.Add(closeBtn);
+
+        printBtn.Click += (_, _) => PrintReceipt();
+        copyBtn.Click  += (_, _) =>
+        {
+            Clipboard.SetText(_receiptText);
+            MessageBox.Show(this, "Текст квитанции скопирован в буфер обмена.",
+                "Готово", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        };
+        closeBtn.Click += (_, _) => Close();
+
+        _printDoc.DocumentName = $"Квитанция_{op.OperationNumber}";
+        _printDoc.PrintPage += PrintDocument_PrintPage;
+
+        Controls.Add(preview);
+        Controls.Add(toolbar);
+    }
+
+    private void PrintReceipt()
+    {
+        using var dlg = new PrintDialog { Document = _printDoc };
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+        {
+            try { _printDoc.Print(); }
+            catch (Exception ex)
+            {
+                MessageBox.Show(this, "Не удалось отправить на печать:\n" + ex.Message,
+                    "Ошибка печати", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+    }
+
+    private void PrintDocument_PrintPage(object sender, PrintPageEventArgs e)
+    {
+        using var font = new Font("Consolas", 10);
+        var y = e.MarginBounds.Top;
+        foreach (var rawLine in _receiptText.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            e.Graphics!.DrawString(line, font, Brushes.Black, e.MarginBounds.Left, y);
+            y += (int)font.GetHeight(e.Graphics) + 1;
+            if (y > e.MarginBounds.Bottom - font.Height) break;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Networking\ApiClient.cs
+// ======================================================================
+using CurrencyExchange.Shared.Protocol;
+using System.Net.Sockets;
+using System.Text.Json;
+
+namespace CurrencyExchange.Client.Networking;
+
+public sealed class ApiException : Exception
+{
+    public string Code { get; }
+    public ApiException(string code, string message) : base(message) => Code = code;
+}
+
+public sealed class ApiClient : IDisposable
+{
+    private TcpClient? _tcp;
+    private NetworkStream? _stream;
+    private readonly SemaphoreSlim _ioLock = new(1, 1);
+    private string? _token;
+
+    public bool IsConnected => _tcp?.Connected == true;
+
+    public async Task ConnectAsync(string host, int port, CancellationToken ct = default)
+    {
+        Disconnect();
+        _tcp = new TcpClient();
+        await _tcp.ConnectAsync(host, port, ct);
+        _stream = _tcp.GetStream();
+    }
+
+    public void SetToken(string? token) => _token = token;
+
+    public async Task<TResponse> SendAsync<TResponse>(
+        string command, object? payload, CancellationToken ct = default)
+    {
+        if (_stream is null) throw new InvalidOperationException("Клиент не подключён.");
+
+        await _ioLock.WaitAsync(ct);
+        try
+        {
+            var request = new RequestEnvelope
+            {
+                Command = command,
+                Token = _token,
+                Payload = payload is null
+                    ? null
+                    : JsonSerializer.SerializeToElement(payload, JsonDefaults.Options)
+            };
+
+            await FrameProtocol.WriteAsync(_stream, request, ct);
+            var response = await FrameProtocol.ReadAsync<ResponseEnvelope>(_stream, ct);
+
+            if (!response.Success)
+                throw new ApiException(response.ErrorCode ?? "UNKNOWN", response.Message ?? "Ошибка сервера.");
+
+            if (response.Payload is null) return default!;
+            return response.Payload.Value.Deserialize<TResponse>(JsonDefaults.Options)!;
+        }
+        finally
+        {
+            _ioLock.Release();
+        }
+    }
+
+    public async Task SendNoResultAsync(string command, object? payload, CancellationToken ct = default)
+    {
+        if (_stream is null) throw new InvalidOperationException("Клиент не подключён.");
+
+        await _ioLock.WaitAsync(ct);
+        try
+        {
+            var request = new RequestEnvelope
+            {
+                Command = command,
+                Token = _token,
+                Payload = payload is null
+                    ? null
+                    : JsonSerializer.SerializeToElement(payload, JsonDefaults.Options)
+            };
+
+            await FrameProtocol.WriteAsync(_stream, request, ct);
+            var response = await FrameProtocol.ReadAsync<ResponseEnvelope>(_stream, ct);
+            if (!response.Success)
+                throw new ApiException(response.ErrorCode ?? "UNKNOWN", response.Message ?? "Ошибка сервера.");
+        }
+        finally
+        {
+            _ioLock.Release();
+        }
+    }
+
+    public void Disconnect()
+    {
+        try { _stream?.Close(); } catch { }
+        try { _tcp?.Close(); } catch { }
+        _stream = null;
+        _tcp = null;
+        _token = null;
+    }
+
+    public void Dispose()
+    {
+        Disconnect();
+        _ioLock.Dispose();
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Reporting\ReceiptBuilder.cs
+// ======================================================================
+using CurrencyExchange.Client.Branding;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Enums;
+using System.Text;
+
+namespace CurrencyExchange.Client.Reporting;
+
+public static class ReceiptBuilder
+{
+    public static string Build(OperationDto op)
+    {
+        var sb = new StringBuilder();
+        var line = new string('─', 46);
+
+        sb.AppendLine(Line("КАССОВЫЙ ЧЕК", true));
+        sb.AppendLine(Line("О ВАЛЮТНО-ОБМЕННОЙ ОПЕРАЦИИ", true));
+        sb.AppendLine();
+        sb.AppendLine(AppBrand.BankFullName);
+        sb.AppendLine(AppBrand.BankAddress);
+        sb.AppendLine($"УНП {AppBrand.BankUNP.Replace("УНП ", "")}");
+        sb.AppendLine(AppBrand.BankLicense);
+        sb.AppendLine(line);
+        sb.AppendLine($"ОПЕРАЦИЯ № {op.OperationNumber}");
+        sb.AppendLine($"ДАТА:      {op.CreatedAt.ToLocalTime():dd.MM.yyyy}");
+        sb.AppendLine($"ВРЕМЯ:     {op.CreatedAt.ToLocalTime():HH:mm:ss}");
+        sb.AppendLine(line);
+        sb.AppendLine($"ВИД:       {(op.Type == OperationType.Buy ? "ПОКУПКА ВАЛЮТЫ" : "ПРОДАЖА ВАЛЮТЫ")}");
+        if (!string.IsNullOrEmpty(op.ClientFullName))
+            sb.AppendLine($"КЛИЕНТ:    {op.ClientFullName}");
+        sb.AppendLine(line);
+        sb.AppendLine($"СУММА:     {op.Amount:N2} {op.CurrencyCode}");
+        sb.AppendLine($"КУРС:      {op.Rate:N4} BYN за 1 {op.CurrencyCode}");
+        sb.AppendLine($"К ОПЛАТЕ:  {op.AmountByn:N2} BYN");
+        sb.AppendLine(line);
+        sb.AppendLine($"КАССИР:    {op.UserLogin}");
+
+        if (!string.IsNullOrEmpty(op.Comment))
+            sb.AppendLine($"КОММЕНТ.:  {op.Comment}");
+
+        sb.AppendLine();
+        sb.AppendLine($"Сформирован автоматически системой");
+        sb.AppendLine($"«{AppBrand.ProductName}» v{AppBrand.ProductVersion}");
+        sb.AppendLine($"© {DateTime.Now.Year} {AppBrand.BankShortName}");
+        sb.AppendLine();
+        sb.AppendLine("Подпись клиента: _____________________");
+        sb.AppendLine();
+        sb.AppendLine("С правилами проведения валютно-обменных");
+        sb.AppendLine("операций ознакомлен(а).");
+
+        return sb.ToString();
+    }
+
+    private static string Line(string text, bool center = false)
+    {
+        if (!center) return text;
+        var pad = Math.Max(0, (46 - text.Length) / 2);
+        return new string(' ', pad) + text;
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Reporting\ReportExporter.cs
+// ======================================================================
+using ClosedXML.Excel;
+using CurrencyExchange.Client.Branding;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Reporting;
+
+public static class ReportExporter
+{
+    public static void ExportToTxt(
+        string path, GetReportResponse report,
+        DateTime from, DateTime to, UserDto user, string? currencyFilter)
+    {
+        using var w = new StreamWriter(path);
+        w.WriteLine(AppBrand.BankFullName);
+        w.WriteLine(AppBrand.BankAddress);
+        w.WriteLine($"Тел.: {AppBrand.BankPhone}   E-mail: {AppBrand.BankEmail}");
+        w.WriteLine(AppBrand.BankLicense);
+        w.WriteLine(new string('=', 74));
+        w.WriteLine("ОТЧЁТ ПО ВАЛЮТНО-ОБМЕННЫМ ОПЕРАЦИЯМ");
+        w.WriteLine(new string('=', 74));
+        w.WriteLine($"Период:            {from:dd.MM.yyyy} — {to:dd.MM.yyyy}");
+        w.WriteLine($"Сформировал:       {user.FullName} ({user.RoleDisplayName})");
+        w.WriteLine($"Дата формирования: {DateTime.Now:dd.MM.yyyy HH:mm:ss}");
+        if (!string.IsNullOrEmpty(currencyFilter))
+            w.WriteLine($"Валюта:            {currencyFilter}");
+        w.WriteLine(new string('-', 74));
+        w.WriteLine($"{"Валюта",-10}{"Сумма в валюте",22}{"Сумма BYN",20}{"Кол-во",12}");
+        w.WriteLine(new string('-', 74));
+
+        foreach (var t in report.Totals)
+            w.WriteLine($"{t.CurrencyCode,-10}{t.TotalAmount,22:N2}{t.TotalAmountByn,20:N2}{t.OperationCount,12}");
+
+        w.WriteLine(new string('-', 74));
+        w.WriteLine($"Всего операций за период: {report.TotalOperationCount}");
+        w.WriteLine();
+        w.WriteLine("Аннулированные операции в отчёт не включены.");
+        w.WriteLine($"Отчёт сформирован автоматически системой «{AppBrand.ProductName}» v{AppBrand.ProductVersion}.");
+        w.WriteLine($"© {DateTime.Now.Year} {AppBrand.BankFullName}");
+    }
+
+    public static void ExportToXlsx(
+        string path, GetReportResponse report,
+        DateTime from, DateTime to, UserDto user, string? currencyFilter)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.Worksheets.Add("Отчёт");
+
+        ws.Cell(1, 1).Value = AppBrand.BankFullName;
+        ws.Cell(1, 1).Style.Font.Bold = true;
+        ws.Cell(1, 1).Style.Font.FontSize = 14;
+        ws.Range(1, 1, 1, 4).Merge();
+
+        ws.Cell(2, 1).Value = AppBrand.BankAddress;
+        ws.Cell(2, 1).Style.Font.FontSize = 9;
+        ws.Cell(2, 1).Style.Font.FontColor = XLColor.Gray;
+        ws.Range(2, 1, 2, 4).Merge();
+
+        ws.Cell(3, 1).Value = "ОТЧЁТ ПО ВАЛЮТНО-ОБМЕННЫМ ОПЕРАЦИЯМ";
+        ws.Cell(3, 1).Style.Font.Bold = true;
+        ws.Cell(3, 1).Style.Font.FontSize = 13;
+        ws.Range(3, 1, 3, 4).Merge();
+        ws.Range(3, 1, 3, 4).Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        var metaRow = 5;
+        void Meta(string label, string value)
+        {
+            ws.Cell(metaRow, 1).Value = label;
+            ws.Cell(metaRow, 1).Style.Font.Bold = true;
+            ws.Cell(metaRow, 2).Value = value;
+            ws.Range(metaRow, 2, metaRow, 4).Merge();
+            metaRow++;
+        }
+
+        Meta("Период:", $"{from:dd.MM.yyyy} — {to:dd.MM.yyyy}");
+        Meta("Сформировал:", $"{user.FullName} ({user.RoleDisplayName})");
+        Meta("Дата формирования:", DateTime.Now.ToString("dd.MM.yyyy HH:mm:ss"));
+        if (!string.IsNullOrEmpty(currencyFilter))
+            Meta("Валюта:", currencyFilter);
+
+        var headerRow = metaRow + 1;
+        ws.Cell(headerRow, 1).Value = "Валюта";
+        ws.Cell(headerRow, 2).Value = "Сумма в валюте";
+        ws.Cell(headerRow, 3).Value = "Сумма BYN";
+        ws.Cell(headerRow, 4).Value = "Кол-во операций";
+
+        var hr = ws.Range(headerRow, 1, headerRow, 4);
+        hr.Style.Font.Bold = true;
+        hr.Style.Fill.BackgroundColor = XLColor.LightGray;
+        hr.Style.Border.TopBorder = XLBorderStyleValues.Thin;
+        hr.Style.Border.BottomBorder = XLBorderStyleValues.Thin;
+        hr.Style.Alignment.Horizontal = XLAlignmentHorizontalValues.Center;
+
+        var row = headerRow + 1;
+        foreach (var t in report.Totals)
+        {
+            ws.Cell(row, 1).Value = t.CurrencyCode;
+            ws.Cell(row, 2).Value = t.TotalAmount;
+            ws.Cell(row, 2).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 3).Value = t.TotalAmountByn;
+            ws.Cell(row, 3).Style.NumberFormat.Format = "#,##0.00";
+            ws.Cell(row, 4).Value = t.OperationCount;
+            ws.Row(row).Style.Border.BottomBorder = XLBorderStyleValues.Dotted;
+            row++;
+        }
+
+        row++;
+        ws.Cell(row, 1).Value = $"Всего операций за период: {report.TotalOperationCount}";
+        ws.Cell(row, 1).Style.Font.Bold = true;
+        ws.Range(row, 1, row, 4).Merge();
+
+        row += 2;
+        ws.Cell(row, 1).Value = "Аннулированные операции в отчёт не включены.";
+        ws.Cell(row, 1).Style.Font.FontSize = 9;
+        ws.Cell(row, 1).Style.Font.FontColor = XLColor.Gray;
+        ws.Range(row, 1, row, 4).Merge();
+
+        row++;
+        ws.Cell(row, 1).Value =
+            $"Отчёт сформирован автоматически системой «{AppBrand.ProductName}» v{AppBrand.ProductVersion}. © {DateTime.Now.Year} {AppBrand.BankFullName}";
+        ws.Cell(row, 1).Style.Font.FontSize = 9;
+        ws.Cell(row, 1).Style.Font.FontColor = XLColor.Gray;
+        ws.Range(row, 1, row, 4).Merge();
+
+        ws.Columns().AdjustToContents();
+        ws.Column(1).Width = Math.Max(ws.Column(1).Width, 12);
+        ws.Column(2).Width = Math.Max(ws.Column(2).Width, 20);
+        ws.Column(3).Width = Math.Max(ws.Column(3).Width, 20);
+        ws.Column(4).Width = Math.Max(ws.Column(4).Width, 18);
+
+        wb.SaveAs(path);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Tabs\ClientsTab.cs
+// ======================================================================
+using CurrencyExchange.Client.Dialogs;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Tabs;
+
+public sealed class ClientsTab : UserControl
+{
+    private readonly ApiClient _api;
+    private readonly DataGridView _grid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AutoGenerateColumns = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false
+    };
+    private readonly TextBox _search = new() { Width = 300, PlaceholderText = "Поиск по ФИО / паспорту / телефону" };
+    private readonly CheckBox _showArchived = new() { Text = "Показать архивные", AutoSize = true, Padding = new Padding(6, 8, 0, 0) };
+    private readonly Button _searchBtn = new() { Text = "Найти", AutoSize = true, MinimumSize = new Size(90, 32) };
+    private readonly Button _addBtn = new() { Text = "Добавить клиента", AutoSize = true, MinimumSize = new Size(150, 32) };
+    private readonly Button _deleteBtn = new() { Text = "Архивировать клиента", AutoSize = true, MinimumSize = new Size(170, 32) };
+
+    public ClientsTab(ApiClient api)
+    {
+        _api = api;
+
+        void AddCol(string name, string header, int width)
+        {
+            _grid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = name,
+                HeaderText = header,
+                Width = width,
+                Resizable = DataGridViewTriState.True,
+                SortMode = DataGridViewColumnSortMode.Programmatic
+            });
+        }
+
+        AddCol(nameof(ClientDto.Id), "ID", 50);
+        AddCol(nameof(ClientDto.FullName), "ФИО", 250);
+        AddCol(nameof(ClientDto.Passport), "Паспорт", 130);
+        AddCol(nameof(ClientDto.Phone), "Телефон", 160);
+        AddCol(nameof(ClientDto.Email), "E-mail", 200);
+        
+        var dateCol = new DataGridViewTextBoxColumn
+        {
+            DataPropertyName = nameof(ClientDto.CreatedAt),
+            HeaderText = "Создан",
+            Width = 140,
+            DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" },
+            Resizable = DataGridViewTriState.True,
+            SortMode = DataGridViewColumnSortMode.Programmatic
+        };
+        _grid.Columns.Add(dateCol);
+
+        var activeCol = new DataGridViewCheckBoxColumn
+        {
+            DataPropertyName = nameof(ClientDto.IsActive),
+            HeaderText = "Активен",
+            Width = 80,
+            Resizable = DataGridViewTriState.True,
+            SortMode = DataGridViewColumnSortMode.Programmatic
+        };
+        _grid.Columns.Add(activeCol);
+
+        // Архивные строки — серым + курсивом
+        _grid.RowPrePaint += (_, e) =>
+        {
+            if (_grid.Rows[e.RowIndex].DataBoundItem is ClientDto c && !c.IsActive)
+            {
+                _grid.Rows[e.RowIndex].DefaultCellStyle.ForeColor = Color.Gray;
+                _grid.Rows[e.RowIndex].DefaultCellStyle.Font = new Font(_grid.Font, FontStyle.Italic);
+            }
+        };
+
+        _grid.ColumnHeaderMouseClick += (_, e) => SortClients(e.ColumnIndex);
+
+        var toolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(6, 6, 6, 4),
+            WrapContents = true
+        };
+        toolbar.Controls.Add(_search);
+        toolbar.Controls.Add(_searchBtn);
+        toolbar.Controls.Add(_showArchived);
+        toolbar.Controls.Add(_addBtn);
+        toolbar.Controls.Add(_deleteBtn);
+
+        _searchBtn.Click += async (_, _) => await LoadAsync();
+        _addBtn.Click += async (_, _) => await AddAsync();
+        _deleteBtn.Click += async (_, _) => await DeleteAsync();
+        _showArchived.CheckedChanged += async (_, _) => await LoadAsync();
+        _search.KeyDown += async (_, e) => { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; await LoadAsync(); } };
+
+        Controls.Add(_grid);
+        Controls.Add(toolbar);
+        Load += async (_, _) => await LoadAsync();
+    }
+
+    private bool _clientAscending = true;
+    private string _clientLastSorted = "";
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var resp = await _api.SendAsync<GetClientsResponse>(
+                CommandNames.GetClients,
+                new GetClientsRequest(
+                    string.IsNullOrWhiteSpace(_search.Text) ? null : _search.Text.Trim(),
+                    _showArchived.Checked,
+                    1000));
+            _grid.DataSource = resp.Clients.ToList();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void SortClients(int columnIndex)
+    {
+        if (_grid.DataSource is not List<ClientDto> list) return;
+        var colName = _grid.Columns[columnIndex].DataPropertyName;
+        if (string.IsNullOrEmpty(colName)) return;
+
+        if (_clientLastSorted == colName)
+            _clientAscending = !_clientAscending;
+        else
+        {
+            _clientLastSorted = colName;
+            _clientAscending = true;
+        }
+
+        var sorted = _clientAscending
+            ? list.OrderBy(c => GetClientSortKey(c, colName)).ToList()
+            : list.OrderByDescending(c => GetClientSortKey(c, colName)).ToList();
+
+        _grid.DataSource = sorted;
+    }
+
+    private object GetClientSortKey(ClientDto c, string colName) => colName switch
+    {
+        nameof(ClientDto.Id) => c.Id,
+        nameof(ClientDto.FullName) => c.FullName,
+        nameof(ClientDto.Passport) => c.Passport ?? "",
+        nameof(ClientDto.Phone) => c.Phone ?? "",
+        nameof(ClientDto.Email) => c.Email ?? "",
+        nameof(ClientDto.CreatedAt) => c.CreatedAt,
+        nameof(ClientDto.IsActive) => c.IsActive,
+        _ => ""
+    };
+
+    private async Task AddAsync()
+    {
+        using var dlg = new CreateClientForm(_api);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+            await LoadAsync();
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (_grid.CurrentRow?.DataBoundItem is not ClientDto client) return;
+        if (!client.IsActive)
+        {
+            MessageBox.Show(this, "Клиент уже находится в архиве.", "Внимание",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        var answer = MessageBox.Show(this,
+            $"Переместить клиента «{client.FullName}» в архив?\n\n" +
+            "Клиент не будет отображаться в списках выбора при создании операции,\n" +
+            "но все его прошлые операции сохранятся в журнале.\n\n" +
+            "Отменить это действие невозможно.",
+            "Подтверждение архивирования",
+            MessageBoxButtons.YesNoCancel, MessageBoxIcon.Warning);
+
+        if (answer != DialogResult.Yes) return;
+
+        _deleteBtn.Enabled = false;
+        try
+        {
+            await _api.SendNoResultAsync(CommandNames.DeleteClient, new DeleteClientRequest(client.Id));
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _deleteBtn.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Tabs\OperationsTab.cs
+// ======================================================================
+using CurrencyExchange.Client.Dialogs;
+using CurrencyExchange.Client.Forms;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Enums;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Tabs;
+
+public sealed class OperationsTab : UserControl
+{
+    private readonly ApiClient _api;
+    private readonly UserDto _user;
+
+    private readonly DataGridView _grid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AutoGenerateColumns = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false
+    };
+
+    private readonly DateTimePicker _from = new() { Format = DateTimePickerFormat.Short, Width = 130 };
+    private readonly DateTimePicker _to = new() { Format = DateTimePickerFormat.Short, Width = 130 };
+    private readonly ComboBox _currencyFilter = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly ComboBox _typeFilter = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly TextBox _search = new() { Width = 220, PlaceholderText = "Клиент / комментарий / оператор" };
+    private readonly CheckBox _showVoided = new() { Text = "Показать аннулированные", AutoSize = true, Checked = true, Padding = new Padding(6, 8, 0, 0) };
+    private readonly Button _loadBtn = new() { Text = "Показать", AutoSize = true, MinimumSize = new Size(100, 32) };
+    private readonly Button _addBtn = new() { Text = "Новая операция", AutoSize = true, MinimumSize = new Size(140, 32) };
+    private readonly Button _voidBtn = new() { Text = "Аннулировать", AutoSize = true, MinimumSize = new Size(130, 32) };
+    private readonly Button _printReceiptBtn = new() { Text = "Печать квитанции", AutoSize = true, MinimumSize = new Size(150, 32) };
+
+    private readonly FlowLayoutPanel _toolbar = new()
+    {
+        Dock = DockStyle.Top,
+        AutoSize = true,
+        AutoSizeMode = AutoSizeMode.GrowAndShrink,
+        Padding = new Padding(6, 6, 6, 4),
+        WrapContents = true
+    };
+
+    private List<ExchangeRateDto> _rates = new();
+    private bool _opAscending = true;
+    private string _opLastSorted = "";
+
+    public OperationsTab(ApiClient api, UserDto user)
+    {
+        _api = api;
+        _user = user;
+        _from.Value = DateTime.Today.AddDays(-30);
+        _to.Value = DateTime.Today;
+
+        BuildColumns();
+        BuildToolbar();
+
+        _grid.RowPrePaint += (_, e) =>
+        {
+            if (e.RowIndex >= 0 && _grid.Rows[e.RowIndex].DataBoundItem is OperationDto op && op.IsVoided)
+            {
+                _grid.Rows[e.RowIndex].DefaultCellStyle.ForeColor = Color.Gray;
+                _grid.Rows[e.RowIndex].DefaultCellStyle.Font = new Font(_grid.Font, FontStyle.Strikeout);
+            }
+        };
+
+        _grid.ColumnHeaderMouseClick += (_, e) => SortOperations(e.ColumnIndex);
+
+        _loadBtn.Click += async (_, _) => await LoadAsync();
+        _addBtn.Click += async (_, _) => await AddAsync();
+        _voidBtn.Click += async (_, _) => await VoidAsync();
+        _printReceiptBtn.Click += async (_, _) => await PrintReceiptAsync();
+        _showVoided.CheckedChanged += async (_, _) => await LoadAsync();
+
+        _voidBtn.Enabled = _user.RoleName == RoleNames.Administrator;
+
+        Controls.Add(_grid);
+        Controls.Add(_toolbar);
+        Load += async (_, _) => await InitialLoadAsync();
+    }
+
+    private void BuildToolbar()
+    {
+        _toolbar.Controls.Add(new Label { Text = "С:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
+        _toolbar.Controls.Add(_from);
+        _toolbar.Controls.Add(new Label { Text = "по:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
+        _toolbar.Controls.Add(_to);
+        _toolbar.Controls.Add(new Label { Text = "Валюта:", AutoSize = true, Padding = new Padding(6, 8, 0, 0) });
+        _toolbar.Controls.Add(_currencyFilter);
+        _toolbar.Controls.Add(new Label { Text = "Тип:", AutoSize = true, Padding = new Padding(6, 8, 0, 0) });
+        _toolbar.Controls.Add(_typeFilter);
+        _toolbar.Controls.Add(_search);
+        _toolbar.Controls.Add(_showVoided);
+        _toolbar.Controls.Add(_loadBtn);
+        _toolbar.Controls.Add(_addBtn);
+        _toolbar.Controls.Add(_voidBtn);
+        _toolbar.Controls.Add(_printReceiptBtn);
+    }
+
+    private void BuildColumns()
+    {
+        void AddCol(string name, string header, int width)
+        {
+            _grid.Columns.Add(new DataGridViewTextBoxColumn
+            {
+                DataPropertyName = name,
+                HeaderText = header,
+                Width = width,
+                Resizable = DataGridViewTriState.True,
+                SortMode = DataGridViewColumnSortMode.Programmatic
+            });
+        }
+
+        AddCol(nameof(OperationDto.OperationNumber), "Номер", 140);
+        AddCol(nameof(OperationDto.CreatedAt), "Дата/время", 150);
+        AddCol(nameof(OperationDto.ClientFullName), "Клиент", 200);
+        AddCol(nameof(OperationDto.Type), "Тип", 100);
+        AddCol(nameof(OperationDto.CurrencyCode), "Валюта", 80);
+        AddCol(nameof(OperationDto.Amount), "Сумма", 100);
+        AddCol(nameof(OperationDto.Rate), "Курс", 100);
+        AddCol(nameof(OperationDto.AmountByn), "Сумма BYN", 110);
+        AddCol(nameof(OperationDto.UserLogin), "Оператор", 120);
+
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn
+        {
+            DataPropertyName = nameof(OperationDto.IsVoided),
+            HeaderText = "Аннул.",
+            Width = 70,
+            Resizable = DataGridViewTriState.True,
+            SortMode = DataGridViewColumnSortMode.Programmatic
+        });
+
+        AddCol(nameof(OperationDto.Comment), "Комментарий", 200);
+
+        _grid.CellFormatting += (_, e) =>
+        {
+            if (e.RowIndex < 0) return;
+            var prop = _grid.Columns[e.ColumnIndex].DataPropertyName;
+
+            if (prop == nameof(OperationDto.Type))
+            {
+                if (e.Value is OperationType t)
+                    e.Value = t == OperationType.Buy ? "Покупка" : "Продажа";
+                else if (e.Value is string s)
+                    e.Value = s == "Buy" ? "Покупка" : "Продажа";
+                e.FormattingApplied = true;
+            }
+            else if (prop == nameof(OperationDto.CreatedAt))
+            {
+                if (e.Value is DateTime dt)
+                    e.Value = dt.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+                else if (e.Value is string dateStr && DateTime.TryParse(dateStr, out DateTime parsed))
+                    e.Value = parsed.ToLocalTime().ToString("dd.MM.yyyy HH:mm");
+                e.FormattingApplied = true;
+            }
+            else if (prop == nameof(OperationDto.Amount) || prop == nameof(OperationDto.AmountByn))
+            {
+                if (e.Value is decimal dec)
+                    e.Value = dec.ToString("N2");
+                else if (e.Value is string numStr && decimal.TryParse(numStr, out decimal parsed))
+                    e.Value = parsed.ToString("N2");
+                e.FormattingApplied = true;
+            }
+            else if (prop == nameof(OperationDto.Rate))
+            {
+                if (e.Value is decimal rate)
+                    e.Value = rate.ToString("N4");
+                else if (e.Value is string rateStr && decimal.TryParse(rateStr, out decimal parsed))
+                    e.Value = parsed.ToString("N4");
+                e.FormattingApplied = true;
+            }
+        };
+    }
+
+    private void SortOperations(int columnIndex)
+    {
+        if (_grid.DataSource is not List<OperationDto> list) return;
+        var colName = _grid.Columns[columnIndex].DataPropertyName;
+        if (string.IsNullOrEmpty(colName)) return;
+
+        if (_opLastSorted == colName)
+            _opAscending = !_opAscending;
+        else
+        {
+            _opLastSorted = colName;
+            _opAscending = true;
+        }
+
+        var sorted = _opAscending
+            ? list.OrderBy(op => GetOpSortKey(op, colName)).ToList()
+            : list.OrderByDescending(op => GetOpSortKey(op, colName)).ToList();
+
+        _grid.DataSource = sorted;
+    }
+
+    private object GetOpSortKey(OperationDto op, string colName) => colName switch
+    {
+        nameof(OperationDto.OperationNumber) => op.OperationNumber,
+        nameof(OperationDto.CreatedAt) => op.CreatedAt,
+        nameof(OperationDto.ClientFullName) => op.ClientFullName ?? "",
+        nameof(OperationDto.Type) => op.Type.ToString(),
+        nameof(OperationDto.CurrencyCode) => op.CurrencyCode,
+        nameof(OperationDto.Amount) => op.Amount,
+        nameof(OperationDto.Rate) => op.Rate,
+        nameof(OperationDto.AmountByn) => op.AmountByn,
+        nameof(OperationDto.UserLogin) => op.UserLogin,
+        nameof(OperationDto.IsVoided) => op.IsVoided,
+        nameof(OperationDto.Comment) => op.Comment ?? "",
+        _ => ""
+    };
+
+    private async Task InitialLoadAsync()
+    {
+        try
+        {
+            _rates = (await _api.SendAsync<GetRatesResponse>(CommandNames.GetRates, null)).Rates.ToList();
+
+            _currencyFilter.Items.Clear();
+            _currencyFilter.Items.Add("(все)");
+            foreach (var r in _rates) _currencyFilter.Items.Add(r.CurrencyCode);
+            _currencyFilter.SelectedIndex = 0;
+
+            _typeFilter.Items.Clear();
+            _typeFilter.Items.Add("(все)");
+            _typeFilter.Items.Add("Покупка");
+            _typeFilter.Items.Add("Продажа");
+            _typeFilter.SelectedIndex = 0;
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var from = _from.Value.Date.ToUniversalTime();
+            var to = _to.Value.Date.AddDays(1).AddSeconds(-1).ToUniversalTime();
+
+            int? currencyId = _currencyFilter.SelectedIndex > 0
+                ? _rates[_currencyFilter.SelectedIndex - 1].CurrencyId
+                : null;
+
+            OperationType? type = _typeFilter.SelectedIndex switch
+            {
+                1 => OperationType.Buy,
+                2 => OperationType.Sell,
+                _ => null
+            };
+
+            var resp = await _api.SendAsync<GetOperationsResponse>(
+                CommandNames.GetOperations,
+                new GetOperationsRequest(
+                    from, to,
+                    ClientId: null,
+                    CurrencyId: currencyId,
+                    Type: type,
+                    SearchText: string.IsNullOrWhiteSpace(_search.Text) ? null : _search.Text.Trim(),
+                    IncludeVoided: _showVoided.Checked,
+                    Limit: 2000));
+
+            _grid.DataSource = resp.Operations.ToList();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        using var dlg = new CreateOperationForm(_api);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+            await LoadAsync();
+    }
+
+    private async Task VoidAsync()
+    {
+        if (_grid.CurrentRow?.DataBoundItem is not OperationDto op) return;
+        if (op.IsVoided)
+        {
+            MessageBox.Show(this, $"Операция уже аннулирована.\nПричина: {op.VoidReason}", "Внимание",
+                MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dlg = new VoidOperationForm(_api, op);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+            await LoadAsync();
+    }
+
+    private async Task PrintReceiptAsync()
+    {
+        if (_grid.CurrentRow?.DataBoundItem is not OperationDto op)
+        {
+            MessageBox.Show(this, "Выберите операцию в таблице.", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        if (op.IsVoided)
+        {
+            MessageBox.Show(this, "Нельзя распечатать квитанцию для аннулированной операции.", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        using var dlg = new ReceiptForm(op);
+        dlg.ShowDialog(this);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Tabs\RatesTab.cs
+// ======================================================================
+using CurrencyExchange.Client.Dialogs;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Tabs;
+
+public sealed class RatesTab : UserControl
+{
+    private readonly ApiClient _api;
+    private readonly UserDto _user;
+    private readonly DataGridView _grid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AutoGenerateColumns = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false
+    };
+    private readonly Button _refreshBtn = new() { Text = "Обновить", AutoSize = true, MinimumSize = new Size(100, 32) };
+    private readonly Button _editBtn = new() { Text = "Изменить курс", AutoSize = true, MinimumSize = new Size(130, 32) };
+    private readonly Button _recalcBtn = new() { Text = "Пересчитать из НБРБ", AutoSize = true, MinimumSize = new Size(180, 32) };
+    private readonly Label _statusLabel = new()
+    {
+        Dock = DockStyle.Bottom,
+        Height = 28,
+        TextAlign = ContentAlignment.MiddleLeft,
+        Padding = new Padding(6, 4, 0, 0),
+        Font = new Font("Segoe UI", 9, FontStyle.Italic)
+    };
+
+    public RatesTab(ApiClient api, UserDto user)
+    {
+        _api = api;
+        _user = user;
+
+        _grid.DataError += (_, e) => { e.ThrowException = false; };
+
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.CurrencyCode), HeaderText = "Код", Width = 60 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.CurrencyName), HeaderText = "Валюта", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "BuyDisplay", HeaderText = "Покупка", Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "SellDisplay", HeaderText = "Продажа", Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.NbrbRate), HeaderText = "НБРБ (за 1)", Width = 110 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { Name = "PerLabel", HeaderText = "За", Width = 50 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.NbrbRateDate), HeaderText = "Дата НБРБ", Width = 100 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.UpdatedAt), HeaderText = "Обновлён", Width = 130 });
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { DataPropertyName = nameof(ExchangeRateDto.IsAutoUpdated), HeaderText = "Авто", Width = 55 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ExchangeRateDto.UpdatedByLogin), HeaderText = "Кем", Width = 90 });
+
+        _grid.CellFormatting += (_, e) =>
+        {
+            if (e.RowIndex < 0) return;
+            if (_grid.Rows[e.RowIndex].DataBoundItem is not ExchangeRateDto r) return;
+
+            var colName = _grid.Columns[e.ColumnIndex].Name;
+            if (colName == "BuyDisplay")
+            {
+                e.Value = (r.BuyRate * r.RatePer).ToString("N4");
+                e.FormattingApplied = true;
+            }
+            else if (colName == "SellDisplay")
+            {
+                e.Value = (r.SellRate * r.RatePer).ToString("N4");
+                e.FormattingApplied = true;
+            }
+            else if (colName == "PerLabel")
+            {
+                e.Value = r.RatePer == 1 ? "1" : r.RatePer.ToString();
+                e.FormattingApplied = true;
+            }
+            else if (colName == nameof(ExchangeRateDto.NbrbRate))
+            {
+                e.Value = r.NbrbRate.ToString("N6");
+                e.FormattingApplied = true;
+            }
+            else if (colName == nameof(ExchangeRateDto.NbrbRateDate))
+            {
+                e.Value = r.NbrbRateDate.HasValue ? r.NbrbRateDate.Value.ToString("dd.MM.yyyy") : "";
+                e.FormattingApplied = true;
+            }
+            else if (colName == nameof(ExchangeRateDto.UpdatedAt))
+            {
+                e.Value = r.UpdatedAt.ToString("dd.MM.yyyy HH:mm");
+                e.FormattingApplied = true;
+            }
+        };
+
+        var toolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(6, 6, 6, 4),
+            WrapContents = true
+        };
+        toolbar.Controls.Add(_refreshBtn);
+        toolbar.Controls.Add(_editBtn);
+        toolbar.Controls.Add(_recalcBtn);
+
+        var isAdmin = _user.RoleName == RoleNames.Administrator;
+        _editBtn.Enabled = isAdmin;
+        _recalcBtn.Enabled = isAdmin;
+
+        _refreshBtn.Click += async (_, _) => await LoadAsync();
+        _editBtn.Click += async (_, _) => await EditAsync();
+        _recalcBtn.Click += async (_, _) => await RecalcAsync();
+
+        Controls.Add(_grid);
+        Controls.Add(_statusLabel);
+        Controls.Add(toolbar);
+
+        Load += async (_, _) => await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var resp = await _api.SendAsync<GetRatesResponse>(CommandNames.GetRates, null);
+            _grid.DataSource = resp.Rates.ToList();
+            _statusLabel.Text = $"Курсы получены: {DateTime.Now:HH:mm:ss}. Источник: API НБРБ.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task EditAsync()
+    {
+        if (_grid.CurrentRow?.DataBoundItem is not ExchangeRateDto rate)
+        {
+            MessageBox.Show(this, "Выберите валюту.", "Внимание", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        using var dlg = new UpdateRateForm(_api, rate);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+            await LoadAsync();
+    }
+
+    private async Task RecalcAsync()
+    {
+        _recalcBtn.Enabled = false;
+        try
+        {
+            var resp = await _api.SendAsync<GetRatesResponse>(CommandNames.RecalculateRates, null);
+            _grid.DataSource = resp.Rates.ToList();
+            _statusLabel.Text = $"Курсы пересчитаны из НБРБ: {DateTime.Now:HH:mm:ss}.";
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _recalcBtn.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Tabs\ReportsTab.cs
+// ======================================================================
+using CurrencyExchange.Client.Branding;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Client.Reporting;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Tabs;
+
+public sealed class ReportsTab : UserControl
+{
+    private readonly ApiClient _api;
+    private readonly UserDto _user;
+
+    private readonly DataGridView _grid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AutoGenerateColumns = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect
+    };
+    private readonly DateTimePicker _from = new() { Format = DateTimePickerFormat.Short, Width = 130 };
+    private readonly DateTimePicker _to = new() { Format = DateTimePickerFormat.Short, Width = 130 };
+    private readonly ComboBox _currencyFilter = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Button _run = new() { Text = "Построить", AutoSize = true, MinimumSize = new Size(110, 32) };
+    private readonly Button _exportTxt = new() { Text = "Экспорт в TXT", AutoSize = true, MinimumSize = new Size(130, 32), Enabled = false };
+    private readonly Button _exportXlsx = new() { Text = "Экспорт в Excel", AutoSize = true, MinimumSize = new Size(140, 32), Enabled = false };
+    private readonly Label _total = new()
+    {
+        Dock = DockStyle.Bottom,
+        Height = 32,
+        TextAlign = ContentAlignment.MiddleLeft,
+        Padding = new Padding(6, 4, 6, 4),
+        Font = new Font("Segoe UI", 10, FontStyle.Bold)
+    };
+
+    private List<ExchangeRateDto> _rates = new();
+    private GetReportResponse? _lastReport;
+    private DateTime _lastFrom;
+    private DateTime _lastTo;
+    private string? _lastCurrencyCode;
+
+    public ReportsTab(ApiClient api, UserDto user)
+    {
+        _api = api;
+        _user = user;
+        _from.Value = DateTime.Today.AddDays(-30);
+        _to.Value = DateTime.Today;
+
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReportCurrencyTotal.CurrencyCode), HeaderText = "Валюта", Width = 90 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReportCurrencyTotal.TotalAmount), HeaderText = "Сумма в валюте", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, DefaultCellStyle = new DataGridViewCellStyle { Format = "N2" } });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReportCurrencyTotal.TotalAmountByn), HeaderText = "Сумма BYN", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill, DefaultCellStyle = new DataGridViewCellStyle { Format = "N2" } });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(ReportCurrencyTotal.OperationCount), HeaderText = "Кол-во операций", Width = 150 });
+
+        var toolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(6, 6, 6, 4),
+            WrapContents = true
+        };
+        toolbar.Controls.Add(new Label { Text = "С:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
+        toolbar.Controls.Add(_from);
+        toolbar.Controls.Add(new Label { Text = "по:", AutoSize = true, Padding = new Padding(0, 8, 0, 0) });
+        toolbar.Controls.Add(_to);
+        toolbar.Controls.Add(new Label { Text = "Валюта:", AutoSize = true, Padding = new Padding(6, 8, 0, 0) });
+        toolbar.Controls.Add(_currencyFilter);
+        toolbar.Controls.Add(_run);
+        toolbar.Controls.Add(_exportTxt);
+        toolbar.Controls.Add(_exportXlsx);
+
+        _run.Click += async (_, _) => await BuildAsync();
+        _exportTxt.Click += (_, _) => Export("txt");
+        _exportXlsx.Click += (_, _) => Export("xlsx");
+
+        Controls.Add(_grid);
+        Controls.Add(_total);
+        Controls.Add(toolbar);
+
+        Load += async (_, _) => await LoadRatesAsync();
+    }
+
+    private async Task LoadRatesAsync()
+    {
+        try
+        {
+            _rates = (await _api.SendAsync<GetRatesResponse>(CommandNames.GetRates, null)).Rates.ToList();
+            _currencyFilter.Items.Clear();
+            _currencyFilter.Items.Add("(все)");
+            foreach (var r in _rates) _currencyFilter.Items.Add(r.CurrencyCode);
+            _currencyFilter.SelectedIndex = 0;
+            await BuildAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task BuildAsync()
+    {
+        try
+        {
+            var from = _from.Value.Date;
+            var to = _to.Value.Date;
+            int? currencyId = _currencyFilter.SelectedIndex > 0
+                ? _rates[_currencyFilter.SelectedIndex - 1].CurrencyId
+                : null;
+
+            var resp = await _api.SendAsync<GetReportResponse>(
+                CommandNames.GetReport,
+                new GetReportRequest(from.ToUniversalTime(), to.AddDays(1).AddSeconds(-1).ToUniversalTime(), currencyId));
+
+            _grid.DataSource = resp.Totals.ToList();
+            _total.Text = $"Всего операций за период: {resp.TotalOperationCount}";
+
+            _lastReport = resp;
+            _lastFrom = from;
+            _lastTo = to;
+            _lastCurrencyCode = _currencyFilter.SelectedIndex > 0
+                ? _rates[_currencyFilter.SelectedIndex - 1].CurrencyCode
+                : null;
+
+            _exportTxt.Enabled = resp.Totals.Count > 0;
+            _exportXlsx.Enabled = resp.Totals.Count > 0;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private void Export(string format)
+    {
+        if (_lastReport is null) return;
+
+        var (filter, ext) = format switch
+        {
+            "xlsx" => ("Excel (*.xlsx)|*.xlsx", "xlsx"),
+            _ => ("Текстовый файл (*.txt)|*.txt", "txt")
+        };
+
+        using var sfd = new SaveFileDialog
+        {
+            Filter = filter + "|Все файлы (*.*)|*.*",
+            FileName = $"Отчёт_{AppBrand.BankShortName.Replace(" ", "_")}_{_lastFrom:yyyyMMdd}_{_lastTo:yyyyMMdd}.{ext}"
+        };
+
+        if (sfd.ShowDialog(this) != DialogResult.OK) return;
+
+        try
+        {
+            if (format == "xlsx")
+                ReportExporter.ExportToXlsx(sfd.FileName, _lastReport, _lastFrom, _lastTo, _user, _lastCurrencyCode);
+            else
+                ReportExporter.ExportToTxt(sfd.FileName, _lastReport, _lastFrom, _lastTo, _user, _lastCurrencyCode);
+
+            var open = MessageBox.Show(this,
+                $"Отчёт сохранён:\n{sfd.FileName}\n\nОткрыть файл?",
+                "Готово", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+            if (open == DialogResult.Yes)
+                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(sfd.FileName) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, "Не удалось сохранить отчёт:\n" + ex.Message,
+                "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Tabs\UsersTab.cs
+// ======================================================================
+using CurrencyExchange.Client.Dialogs;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+
+namespace CurrencyExchange.Client.Tabs;
+
+public sealed class UsersTab : UserControl
+{
+    private readonly ApiClient _api;
+    private readonly DataGridView _grid = new()
+    {
+        Dock = DockStyle.Fill,
+        ReadOnly = true,
+        AllowUserToAddRows = false,
+        AutoGenerateColumns = false,
+        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
+        MultiSelect = false
+    };
+    private readonly Button _refreshBtn = new() { Text = "Обновить", AutoSize = true, MinimumSize = new Size(100, 32) };
+    private readonly Button _addBtn = new() { Text = "Создать пользователя", AutoSize = true, MinimumSize = new Size(170, 32) };
+    private readonly Button _toggleBtn = new() { Text = "Активировать / деактивировать", AutoSize = true, MinimumSize = new Size(230, 32) };
+
+    public UsersTab(ApiClient api)
+    {
+        _api = api;
+
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserDto.Id), HeaderText = "ID", Width = 50 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserDto.Login), HeaderText = "Логин", Width = 130 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserDto.FullName), HeaderText = "ФИО", AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn { DataPropertyName = nameof(UserDto.RoleDisplayName), HeaderText = "Роль", Width = 200 });
+        _grid.Columns.Add(new DataGridViewTextBoxColumn 
+        { 
+            DataPropertyName = nameof(UserDto.OperationLimitByn), 
+            HeaderText = "Лимит BYN", 
+            Width = 100,
+            DefaultCellStyle = new DataGridViewCellStyle { Format = "N2" }
+        });
+        _grid.Columns.Add(new DataGridViewCheckBoxColumn { DataPropertyName = nameof(UserDto.IsActive), HeaderText = "Активен", Width = 80 });
+
+        var toolbar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(6, 6, 6, 4),
+            WrapContents = true
+        };
+        toolbar.Controls.Add(_refreshBtn);
+        toolbar.Controls.Add(_addBtn);
+        toolbar.Controls.Add(_toggleBtn);
+
+        _refreshBtn.Click += async (_, _) => await LoadAsync();
+        _addBtn.Click += async (_, _) => await AddAsync();
+        _toggleBtn.Click += async (_, _) => await ToggleActiveAsync();
+
+        Controls.Add(_grid);
+        Controls.Add(toolbar);
+        Load += async (_, _) => await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            var resp = await _api.SendAsync<GetUsersResponse>(CommandNames.GetUsers, null);
+            _grid.DataSource = resp.Users.ToList();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    private async Task AddAsync()
+    {
+        using var dlg = new CreateUserForm(_api);
+        if (dlg.ShowDialog(this) == DialogResult.OK)
+            await LoadAsync();
+    }
+
+    private async Task ToggleActiveAsync()
+    {
+        if (_grid.CurrentRow?.DataBoundItem is not UserDto user) return;
+
+        _toggleBtn.Enabled = false;   // защита от двойного клика (дефект Д-3)
+        try
+        {
+            await _api.SendAsync<UserDto>(
+                CommandNames.SetUserActive,
+                new SetUserActiveRequest(user.Id, !user.IsActive));
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, ex.Message, "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            _toggleBtn.Enabled = true;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Form1.cs
+// ======================================================================
+namespace CurrencyExchange.Client;
+
+public partial class Form1 : Form
+{
+    public Form1()
+    {
+        InitializeComponent();
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Form1.Designer.cs
+// ======================================================================
+namespace CurrencyExchange.Client;
+
+partial class Form1
+{
+    /// <summary>
+    ///  Required designer variable.
+    /// </summary>
+    private System.ComponentModel.IContainer components = null;
+
+    /// <summary>
+    ///  Clean up any resources being used.
+    /// </summary>
+    /// <param name="disposing">true if managed resources should be disposed; otherwise, false.</param>
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && (components != null))
+        {
+            components.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
+    #region Windows Form Designer generated code
+
+    /// <summary>
+    ///  Required method for Designer support - do not modify
+    ///  the contents of this method with the code editor.
+    /// </summary>
+    private void InitializeComponent()
+    {
+        this.components = new System.ComponentModel.Container();
+        this.AutoScaleMode = System.Windows.Forms.AutoScaleMode.Font;
+        this.ClientSize = new System.Drawing.Size(800, 450);
+        this.Text = "Form1";
+    }
+
+    #endregion
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Client\Program.cs
+// ======================================================================
+using CurrencyExchange.Client.Forms;
+using CurrencyExchange.Client.Networking;
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Client;
+
+internal static class Program
+{
+    [STAThread]
+    private static void Main()
+    {
+        ApplicationConfiguration.Initialize();
+
+        // ApiClient живёт весь процесс и переиспользуется между сессиями.
+        // Владеет им только Program — формы его не диспозят.
+        using var api = new ApiClient();
+
+        while (true)
+        {
+            SessionDto session;
+            using (var login = new LoginForm(api))
+            {
+                if (login.ShowDialog() != DialogResult.OK || login.Session is null)
+                    return; // пользователь закрыл форму входа — выходим
+
+                session = login.Session;
+            }
+
+            using var main = new MainForm(api, session);
+            Application.Run(main);
+
+            // Нажали X — выходим. Нажали «Выйти» — возвращаемся на форму входа.
+            if (!main.LogoutRequested)
+                return;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Entities\Client.cs
+// ======================================================================
+namespace CurrencyExchange.Data.Entities;
+
+public class Client
+{
+    public int Id { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string? Passport { get; set; }
+    public string? Phone { get; set; }
+    public string? Email { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public bool IsActive { get; set; } = true;
+
+    public ICollection<Operation> Operations { get; set; } = new List<Operation>();
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Entities\Currency.cs
+// ======================================================================
+namespace CurrencyExchange.Data.Entities;
+
+public class Currency
+{
+    public int Id { get; set; }
+    public string Code { get; set; } = string.Empty;
+    public string Name { get; set; } = string.Empty;
+    public string? Symbol { get; set; }
+    public bool IsActive { get; set; } = true;
+
+    /// <summary>За сколько единиц котируется валюта: 1 для USD/EUR, 100 для RUB.</summary>
+    public int RatePer { get; set; } = 1;
+
+    /// <summary>Маржа покупки в процентах (например, 1.5 = 1.5%).</summary>
+    public decimal BuyMarginPercent { get; set; } = 1.5m;
+
+    /// <summary>Маржа продажи в процентах.</summary>
+    public decimal SellMarginPercent { get; set; } = 1.5m;
+
+    public ExchangeRate? Rate { get; set; }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Entities\ExchangeRate.cs
+// ======================================================================
+namespace CurrencyExchange.Data.Entities;
+
+public class ExchangeRate
+{
+    public int Id { get; set; }
+    public int CurrencyId { get; set; }
+    public Currency Currency { get; set; } = null!;
+
+    /// <summary>Официальный курс НБРБ, приведённый к 1 единице валюты.</summary>
+    public decimal NbrbRate { get; set; }
+
+    /// <summary>Дата, на которую НБРБ установил официальный курс.</summary>
+    public DateTime? NbrbRateDate { get; set; }
+
+    /// <summary>Маржа банка на покупку (доля, например, 0.015 для 1.5%).</summary>
+    public decimal BuyMargin { get; set; }
+
+    /// <summary>Маржа банка на продажу (доля, например, 0.015 для 1.5%).</summary>
+    public decimal SellMargin { get; set; }
+
+    /// <summary>Курс покупки (за 1 единицу валюты).</summary>
+    public decimal BuyRate { get; set; }
+
+    /// <summary>Курс продажи (за 1 единицу валюты).</summary>
+    public decimal SellRate { get; set; }
+
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    /// <summary>null — курс обновлён автоматически из НБРБ.</summary>
+    public int? UpdatedByUserId { get; set; }
+    public User? UpdatedByUser { get; set; }
+
+    /// <summary>Признак автоматического обновления.</summary>
+    public bool IsAutoUpdated => UpdatedByUserId is null;
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Entities\Operation.cs
+// ======================================================================
+using CurrencyExchange.Shared.Enums;
+
+namespace CurrencyExchange.Data.Entities;
+
+public class Operation
+{
+    public int Id { get; set; }
+
+    public int? ClientId { get; set; }
+    public Client? Client { get; set; }
+
+    public int CurrencyId { get; set; }
+    public Currency Currency { get; set; } = null!;
+
+    public OperationType Type { get; set; }
+
+    public decimal Amount { get; set; }
+    public decimal Rate { get; set; }
+    public decimal AmountByn { get; set; }
+
+    public int UserId { get; set; }
+    public User User { get; set; } = null!;
+
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public string? Comment { get; set; }
+
+    // Аннулирование
+    public bool IsVoided { get; set; }
+    public DateTime? VoidedAt { get; set; }
+    public int? VoidedByUserId { get; set; }
+    public User? VoidedByUser { get; set; }
+    public string? VoidReason { get; set; }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Entities\Role.cs
+// ======================================================================
+namespace CurrencyExchange.Data.Entities;
+
+public class Role
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = string.Empty;        // внутренний ключ
+    public string DisplayName { get; set; } = string.Empty; // отображается в UI
+    public string? Description { get; set; }
+    public ICollection<User> Users { get; set; } = new List<User>();
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Entities\User.cs
+// ======================================================================
+namespace CurrencyExchange.Data.Entities;
+
+public class User
+{
+    public int Id { get; set; }
+    public string Login { get; set; } = string.Empty;
+    public string PasswordHash { get; set; } = string.Empty;
+    public string PasswordSalt { get; set; } = string.Empty;
+    public string FullName { get; set; } = string.Empty;
+    public int RoleId { get; set; }
+    public Role Role { get; set; } = null!;
+    public bool IsActive { get; set; } = true;
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public decimal? OperationLimitByn { get; set; }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\AppDbContext.cs
+// ======================================================================
+using CurrencyExchange.Data.Entities;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Data;
+
+public class AppDbContext : DbContext
+{
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
+    public DbSet<Role> Roles => Set<Role>();
+    public DbSet<User> Users => Set<User>();
+    public DbSet<Currency> Currencies => Set<Currency>();
+    public DbSet<ExchangeRate> ExchangeRates => Set<ExchangeRate>();
+    public DbSet<Client> Clients => Set<Client>();
+    public DbSet<Operation> Operations => Set<Operation>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Role>(b =>
+        {
+            b.ToTable("Roles");
+            b.Property(x => x.Name).HasMaxLength(50).IsRequired();
+            b.Property(x => x.DisplayName).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Description).HasMaxLength(200);
+            b.HasIndex(x => x.Name).IsUnique();
+        });
+
+        modelBuilder.Entity<User>(b =>
+        {
+            b.ToTable("Users");
+            b.Property(x => x.Login).HasMaxLength(50).IsRequired();
+            b.Property(x => x.FullName).HasMaxLength(150).IsRequired();
+            b.Property(x => x.PasswordHash).HasMaxLength(256).IsRequired();
+            b.Property(x => x.PasswordSalt).HasMaxLength(256).IsRequired();
+            b.Property(x => x.OperationLimitByn).HasPrecision(18, 2);
+            b.HasIndex(x => x.Login).IsUnique();
+
+            b.HasOne(x => x.Role)
+                .WithMany(r => r.Users)
+                .HasForeignKey(x => x.RoleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Currency>(b =>
+        {
+            b.ToTable("Currencies");
+            b.Property(x => x.Code).HasMaxLength(3).IsRequired();
+            b.Property(x => x.Name).HasMaxLength(100).IsRequired();
+            b.Property(x => x.Symbol).HasMaxLength(8);
+            b.Property(x => x.RatePer).HasDefaultValue(1);
+            b.Property(x => x.BuyMarginPercent).HasPrecision(8, 4);
+            b.Property(x => x.SellMarginPercent).HasPrecision(8, 4);
+            b.HasIndex(x => x.Code).IsUnique();
+        });
+
+        modelBuilder.Entity<ExchangeRate>(b =>
+        {
+            b.ToTable("ExchangeRates");
+            b.Property(x => x.NbrbRate).HasPrecision(18, 6);
+            b.Property(x => x.BuyRate).HasPrecision(18, 4);
+            b.Property(x => x.SellRate).HasPrecision(18, 4);
+            b.Property(x => x.BuyMargin).HasPrecision(5, 4);
+            b.Property(x => x.SellMargin).HasPrecision(5, 4);
+
+            b.HasIndex(x => x.CurrencyId).IsUnique();
+
+            b.HasOne(x => x.Currency)
+                .WithOne(c => c.Rate)
+                .HasForeignKey<ExchangeRate>(x => x.CurrencyId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            b.HasOne(x => x.UpdatedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.UpdatedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<Client>(b =>
+        {
+            b.ToTable("Clients");
+            b.Property(x => x.FullName).HasMaxLength(200).IsRequired();
+            b.Property(x => x.Passport).HasMaxLength(30);
+            b.Property(x => x.Phone).HasMaxLength(30);
+            b.Property(x => x.Email).HasMaxLength(100);
+            b.Property(x => x.IsActive).HasDefaultValue(true);
+            b.HasIndex(x => x.FullName);
+        });
+
+        modelBuilder.Entity<Operation>(b =>
+        {
+            b.ToTable("Operations");
+            b.Property(x => x.Amount).HasPrecision(18, 4);
+            b.Property(x => x.Rate).HasPrecision(18, 4);
+            b.Property(x => x.AmountByn).HasPrecision(18, 4);
+            b.Property(x => x.Comment).HasMaxLength(500);
+            b.Property(x => x.VoidReason).HasMaxLength(500);
+
+            b.HasOne(x => x.Client)
+                .WithMany(c => c.Operations)
+                .HasForeignKey(x => x.ClientId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasOne(x => x.Currency)
+                .WithMany()
+                .HasForeignKey(x => x.CurrencyId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne(x => x.User)
+                .WithMany()
+                .HasForeignKey(x => x.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            b.HasOne(x => x.VoidedByUser)
+                .WithMany()
+                .HasForeignKey(x => x.VoidedByUserId)
+                .OnDelete(DeleteBehavior.SetNull);
+
+            b.HasIndex(x => x.CreatedAt);
+            b.HasIndex(x => new { x.CurrencyId, x.CreatedAt });
+            b.HasIndex(x => x.IsVoided);
+        });
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\AppDbContextFactory.cs
+// ======================================================================
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Design;
+
+namespace CurrencyExchange.Data;
+
+public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
+{
+    public AppDbContext CreateDbContext(string[] args)
+    {
+        const string cs =
+            "Server=.;Database=CurrencyExchangeDb;Trusted_Connection=True;TrustServerCertificate=True";
+
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer(cs)
+            .Options;
+
+        return new AppDbContext(options);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\Class1.cs
+// ======================================================================
+namespace CurrencyExchange.Data;
+
+public class Class1
+{
+
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Data\DbSeeder.cs
+// ======================================================================
+using CurrencyExchange.Data.Entities;
+using CurrencyExchange.Shared.Enums;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Data;
+
+public static class DbSeeder
+{
+    public static async Task SeedAsync(AppDbContext db)
+    {
+        await EnsureRoleDisplayNamesAsync(db);
+        await SeedRolesAsync(db);
+        await SeedCurrenciesAsync(db);
+        await SeedUsersAsync(db);
+        await SeedRatesAsync(db);
+        await SeedClientsAsync(db);
+        await SeedOperationsAsync(db);
+    }
+
+    // Для существующих БД: дозаполнить DisplayName старым ролям, если пуст
+    private static async Task EnsureRoleDisplayNamesAsync(AppDbContext db)
+    {
+        var admin = await db.Roles.FirstOrDefaultAsync(r => r.Name == RoleNames.Administrator);
+        if (admin is not null && string.IsNullOrEmpty(admin.DisplayName))
+            admin.DisplayName = "Менеджер обменного пункта";
+
+        var op = await db.Roles.FirstOrDefaultAsync(r => r.Name == RoleNames.Operator);
+        if (op is not null && string.IsNullOrEmpty(op.DisplayName))
+            op.DisplayName = "Кассир-операционист";
+
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedRolesAsync(AppDbContext db)
+    {
+        if (await db.Roles.AnyAsync()) return;
+
+        db.Roles.AddRange(
+            new Role
+            {
+                Name = RoleNames.Administrator,
+                DisplayName = "Менеджер обменного пункта",
+                Description = "Управление курсами, отчёты, пользователи"
+            },
+            new Role
+            {
+                Name = RoleNames.Operator,
+                DisplayName = "Кассир-операционист",
+                Description = "Клиенты и валютно-обменные операции"
+            });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedCurrenciesAsync(AppDbContext db)
+    {
+        if (await db.Currencies.AnyAsync()) return;
+
+        db.Currencies.AddRange(
+            new Currency { Code = "BYN", Name = "Белорусский рубль", Symbol = "Br", RatePer = 1, IsActive = true },
+            new Currency { Code = "USD", Name = "Доллар США", Symbol = "$", RatePer = 1, IsActive = true },
+            new Currency { Code = "EUR", Name = "Евро", Symbol = "€", RatePer = 1, IsActive = true },
+            new Currency { Code = "RUB", Name = "Российский рубль", Symbol = "₽", RatePer = 100, IsActive = true });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedUsersAsync(AppDbContext db)
+    {
+        if (await db.Users.AnyAsync()) return;
+
+        var adminRole = await db.Roles.FirstAsync(r => r.Name == RoleNames.Administrator);
+        var operatorRole = await db.Roles.FirstAsync(r => r.Name == RoleNames.Operator);
+
+        var users = new (string Login, string Password, string FullName, int RoleId, decimal? Limit)[]
+        {
+            ("admin",     "Admin123!",    "Ромашко Виктор Петрович",       adminRole.Id, null),
+            ("operator1", "Operator123!", "Ковалёва Елена Сергеевна",      operatorRole.Id, 10000m),
+            ("operator2", "Operator123!", "Петров Дмитрий Алексеевич",     operatorRole.Id, 5000m),
+            ("operator3", "Operator123!", "Сидорова Анна Николаевна",      operatorRole.Id, 50000m),
+        };
+
+        foreach (var u in users)
+        {
+            var (hash, salt) = PasswordHasher.Create(u.Password);
+            db.Users.Add(new User
+            {
+                Login = u.Login,
+                FullName = u.FullName,
+                PasswordHash = hash,
+                PasswordSalt = salt,
+                RoleId = u.RoleId,
+                IsActive = true,
+                CreatedAt = DateTime.UtcNow.AddDays(-180),
+                OperationLimitByn = u.Limit
+            });
+        }
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedRatesAsync(AppDbContext db)
+    {
+        if (await db.ExchangeRates.AnyAsync()) return;
+
+        var usd = await db.Currencies.FirstAsync(c => c.Code == "USD");
+        var eur = await db.Currencies.FirstAsync(c => c.Code == "EUR");
+        var rub = await db.Currencies.FirstAsync(c => c.Code == "RUB");
+
+        db.ExchangeRates.AddRange(
+            new ExchangeRate { CurrencyId = usd.Id, NbrbRate = 3.2685m, BuyMargin = 0.015m, SellMargin = 0.015m, BuyRate = 3.2195m, SellRate = 3.3175m, UpdatedAt = DateTime.UtcNow },
+            new ExchangeRate { CurrencyId = eur.Id, NbrbRate = 3.5000m, BuyMargin = 0.015m, SellMargin = 0.015m, BuyRate = 3.4475m, SellRate = 3.5525m, UpdatedAt = DateTime.UtcNow },
+            new ExchangeRate { CurrencyId = rub.Id, NbrbRate = 0.0320m, BuyMargin = 0.02m, SellMargin = 0.02m, BuyRate = 0.0314m, SellRate = 0.0326m, UpdatedAt = DateTime.UtcNow });
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedClientsAsync(AppDbContext db)
+    {
+        if (await db.Clients.AnyAsync()) return;
+
+        var names = new[]
+        {
+            "Иванов Иван Иванович",
+            "Петрова Мария Сергеевна",
+            "Сидоров Алексей Петрович",
+            "Кузнецов Дмитрий Андреевич",
+            "Смирнова Елена Владимировна",
+            "Попов Андрей Николаевич",
+            "Соколова Ольга Викторовна",
+            "Лебедев Сергей Александрович",
+            "Козлов Максим Игоревич",
+            "Новикова Анна Дмитриевна",
+            "Морозов Павел Валерьевич",
+            "Волкова Ирина Алексеевна",
+            "Соловьёв Владимир Петрович",
+            "Васильева Наталья Олеговна",
+            "Зайцев Денис Михайлович",
+            "Павлова Татьяна Юрьевна",
+            "Семёнов Артём Вячеславович",
+            "Голубева Светлана Андреевна",
+            "Виноградов Роман Евгеньевич",
+            "Богданова Екатерина Сергеевна",
+            "Воробьёв Игорь Дмитриевич",
+            "Фёдорова Юлия Александровна",
+            "Михайлов Антон Викторович",
+            "Беляева Кристина Олеговна",
+            "Тарасов Николай Сергеевич",
+            "Белов Егор Андреевич",
+            "Комаров Вадим Петрович",
+            "Орлова Дарья Игоревна",
+            "Киселёв Артур Витальевич",
+            "Макарова Виктория Романовна",
+            "Андреев Степан Дмитриевич",
+            "Ковалёва Алина Игоревна",
+            "Ильин Глеб Максимович",
+            "Гусева Полина Андреевна",
+            "Титов Матвей Сергеевич",
+            "Кузьмина София Артёмовна",
+            "Кудрявцев Лев Денисович",
+            "Баранова Милана Максимовна",
+            "Филиппов Тимофей Ильич",
+            "Панова Валерия Дмитриевна"
+        };
+
+        var random = new Random(42);
+        var now = DateTime.UtcNow;
+
+        for (int i = 0; i < names.Length; i++)
+        {
+            var passport = random.Next(100) < 85
+                ? $"MP{random.Next(1000000, 9999999)}"
+                : null;
+
+            var phoneCode = random.Next(4) switch
+            {
+                0 => "29", 1 => "33", 2 => "44", _ => "25"
+            };
+            var phone = $"+375 ({phoneCode}) {random.Next(100, 999)}-{random.Next(10, 99)}-{random.Next(10, 99)}";
+            var email = random.Next(100) < 60
+                ? $"client{(i + 1):D2}@mail.by"
+                : null;
+
+            db.Clients.Add(new Client
+            {
+                FullName = names[i],
+                Passport = passport,
+                Phone = phone,
+                Email = email,
+                IsActive = random.Next(100) < 95,
+                CreatedAt = now.AddDays(-random.Next(30, 365))
+            });
+        }
+
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task SeedOperationsAsync(AppDbContext db)
+    {
+        if (await db.Operations.AnyAsync()) return;
+
+        var random = new Random(2026);
+        var now = DateTime.UtcNow;
+
+        var clients = await db.Clients.Where(c => c.IsActive).ToListAsync();
+        var rates = await db.ExchangeRates.Include(r => r.Currency).ToListAsync();
+        var operators = await db.Users
+            .Where(u => u.Role.Name == RoleNames.Operator && u.IsActive)
+            .ToListAsync();
+        var admin = await db.Users.FirstAsync(u => u.Login == "admin");
+
+        if (clients.Count == 0 || rates.Count == 0 || operators.Count == 0) return;
+
+        for (int i = 0; i < 80; i++)
+        {
+            var rate = rates[random.Next(rates.Count)];
+            var type = random.Next(2) == 0 ? OperationType.Buy : OperationType.Sell;
+            var appliedRate = type == OperationType.Buy ? rate.BuyRate : rate.SellRate;
+
+            decimal amount = rate.Currency.Code switch
+            {
+                "USD" => random.Next(5, 200) * 10m,
+                "EUR" => random.Next(5, 150) * 10m,
+                "RUB" => random.Next(10, 500) * 100m,
+                _ => 100m
+            };
+
+            var amountByn = Math.Round(amount * appliedRate, 2, MidpointRounding.AwayFromZero);
+            var client = random.Next(100) < 70 ? clients[random.Next(clients.Count)] : null;
+            var user = operators[random.Next(operators.Count)];
+
+            var createdAt = now
+                .AddDays(-random.Next(0, 90))
+                .AddHours(-random.Next(0, 24))
+                .AddMinutes(-random.Next(0, 60));
+            if (createdAt > now) createdAt = now.AddMinutes(-random.Next(5, 60));
+
+            var op = new Operation
+            {
+                ClientId = client?.Id,
+                CurrencyId = rate.CurrencyId,
+                Type = type,
+                Amount = amount,
+                Rate = appliedRate,
+                AmountByn = amountByn,
+                UserId = user.Id,
+                CreatedAt = createdAt,
+                Comment = random.Next(100) < 20 ? "Плановый обмен" : null
+            };
+
+            if (random.Next(100) < 5)
+            {
+                op.IsVoided = true;
+                op.VoidedAt = createdAt.AddHours(random.Next(1, 24));
+                op.VoidedByUserId = admin.Id;
+                op.VoidReason = "Ошибка оператора при вводе суммы";
+            }
+
+            db.Operations.Add(op);
+        }
+
+        await db.SaveChangesAsync();
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\BackgroundServices\RateUpdateBackgroundService.cs
+// ======================================================================
+using CurrencyExchange.Server.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+
+namespace CurrencyExchange.Server.BackgroundServices;
+
+public sealed class RateUpdateBackgroundService : BackgroundService
+{
+    // НБРБ публикует официальные курсы раз в сутки (~13:00 Минск).
+    // Проверяем раз в 6 часов — этого более чем достаточно и не спамит API НБРБ.
+    private static readonly TimeSpan Interval = TimeSpan.FromHours(6);
+
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<RateUpdateBackgroundService> _log;
+
+    public RateUpdateBackgroundService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<RateUpdateBackgroundService> log)
+    {
+        _scopeFactory = scopeFactory;
+        _log = log;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken ct)
+    {
+        // Дать серверу стартовать (миграции, seed)
+        try { await Task.Delay(TimeSpan.FromSeconds(5), ct); }
+        catch (OperationCanceledException) { return; }
+
+        while (!ct.IsCancellationRequested)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var updater = scope.ServiceProvider.GetRequiredService<RateUpdateService>();
+                await updater.UpdateFromNbrbAsync(ct);
+            }
+            catch (Exception ex)
+            {
+                _log.LogError(ex, "Automatic rate update failed. Will retry in {Hours} h.",
+                    Interval.TotalHours);
+            }
+
+            try { await Task.Delay(Interval, ct); }
+            catch (OperationCanceledException) { break; }
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Networking\ClientSession.cs
+// ======================================================================
+using CurrencyExchange.Server.Services;
+using CurrencyExchange.Shared.Protocol;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using System.Net.Sockets;
+
+namespace CurrencyExchange.Server.Networking;
+
+public sealed class ClientSession
+{
+    private readonly TcpClient _tcp;
+    private readonly NetworkStream _stream;
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly SessionManager _sessions;
+    private readonly ILogger _log;
+
+    public ClientSession(
+        TcpClient tcp,
+        IServiceScopeFactory scopeFactory,
+        SessionManager sessions,
+        ILogger log)
+    {
+        _tcp = tcp;
+        _stream = tcp.GetStream();
+        _scopeFactory = scopeFactory;
+        _sessions = sessions;
+        _log = log;
+    }
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                RequestEnvelope request;
+                try
+                {
+                    request = await FrameProtocol.ReadAsync<RequestEnvelope>(_stream, ct);
+                }
+                catch (EndOfStreamException)
+                {
+                    return;
+                }
+
+                var response = await HandleAsync(request, ct);
+                await FrameProtocol.WriteAsync(_stream, response, ct);
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (IOException) { }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "Session terminated with error.");
+        }
+        finally
+        {
+            try { _stream.Close(); } catch { }
+            try { _tcp.Close(); } catch { }
+        }
+    }
+
+    private async Task<ResponseEnvelope> HandleAsync(RequestEnvelope request, CancellationToken ct)
+    {
+        Session? session = null;
+
+        if (CommandDispatcher.RequiresAuth(request.Command))
+        {
+            if (string.IsNullOrEmpty(request.Token))
+                return ResponseEnvelope.Fail(request.RequestId, "UNAUTHORIZED", "Требуется авторизация.");
+
+            session = _sessions.Get(request.Token);
+            if (session is null)
+                return ResponseEnvelope.Fail(request.RequestId, "UNAUTHORIZED", "Сессия истекла или не найдена.");
+        }
+
+        try
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dispatcher = scope.ServiceProvider.GetRequiredService<CommandDispatcher>();
+            return await dispatcher.DispatchAsync(request, session, ct);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Dispatch failed for {Command}", request.Command);
+            return ResponseEnvelope.Fail(request.RequestId, "INTERNAL", "Внутренняя ошибка сервера.");
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Networking\TcpServer.cs
+// ======================================================================
+using CurrencyExchange.Server.Services;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using System.Net;
+using System.Net.Sockets;
+
+namespace CurrencyExchange.Server.Networking;
+
+public sealed class TcpServer
+{
+    private readonly IServiceScopeFactory _scopeFactory;
+    private readonly SessionManager _sessions;
+    private readonly ServerOptions _options;
+    private readonly ILoggerFactory _loggerFactory;
+    private readonly ILogger<TcpServer> _log;
+
+    public TcpServer(
+        IServiceScopeFactory scopeFactory,
+        SessionManager sessions,
+        IOptions<ServerOptions> options,
+        ILoggerFactory loggerFactory,
+        ILogger<TcpServer> log)
+    {
+        _scopeFactory = scopeFactory;
+        _sessions = sessions;
+        _options = options.Value;
+        _loggerFactory = loggerFactory;
+        _log = log;
+    }
+
+    public async Task RunAsync(CancellationToken ct)
+    {
+        var address = IPAddress.Parse(_options.BindAddress);
+        var listener = new TcpListener(address, _options.Port);
+        listener.Start();
+        _log.LogInformation("TCP server started on {Addr}:{Port}", _options.BindAddress, _options.Port);
+
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                TcpClient client;
+                try { client = await listener.AcceptTcpClientAsync(ct); }
+                catch (OperationCanceledException) { break; }
+
+                _ = Task.Run(() => HandleClientAsync(client, ct), ct);
+            }
+        }
+        finally
+        {
+            listener.Stop();
+            _log.LogInformation("TCP server stopped.");
+        }
+    }
+
+    private async Task HandleClientAsync(TcpClient client, CancellationToken ct)
+    {
+        var endpoint = client.Client.RemoteEndPoint?.ToString() ?? "?";
+        _log.LogInformation("Client connected: {Endpoint}", endpoint);
+
+        var sessionLog = _loggerFactory.CreateLogger($"ClientSession[{endpoint}]");
+        var session = new ClientSession(client, _scopeFactory, _sessions, sessionLog);
+        await session.RunAsync(ct);
+
+        _log.LogInformation("Client disconnected: {Endpoint}", endpoint);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\AuthService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Data.Entities;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+using CurrencyExchange.Shared.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class AuthService
+{
+    private readonly AppDbContext _db;
+    private readonly SessionManager _sessions;
+
+    public AuthService(AppDbContext db, SessionManager sessions)
+    {
+        _db = db;
+        _sessions = sessions;
+    }
+
+    public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.Login) || string.IsNullOrEmpty(request.Password))
+            throw new DomainException("VALIDATION", "Логин и пароль обязательны.");
+
+        var user = await _db.Users
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Login == request.Login, ct);
+
+        if (user is null || !user.IsActive ||
+            !PasswordHasher.Verify(request.Password, user.PasswordHash, user.PasswordSalt))
+        {
+            throw new DomainException("AUTH_INVALID", "Неверный логин или пароль.");
+        }
+
+        var dto = ToDto(user);
+        var session = _sessions.Create(dto);
+        var sessionDto = new SessionDto(session.Token, dto, session.ExpiresAt);
+        return new LoginResponse(sessionDto);
+    }
+
+    public void Logout(string token) => _sessions.Remove(token);
+
+    public static void RequireAdmin(UserDto user)
+    {
+        if (!string.Equals(user.RoleName, RoleNames.Administrator, StringComparison.Ordinal))
+            throw new DomainException("FORBIDDEN", "Требуются права менеджера обменного пункта.");
+    }
+
+    private static UserDto ToDto(User u) =>
+        new(u.Id, u.Login, u.FullName, u.RoleId, u.Role.Name, u.Role.DisplayName, u.IsActive, u.OperationLimitByn);
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\ClientService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Data.Entities;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class ClientService
+{
+    private readonly AppDbContext _db;
+    public ClientService(AppDbContext db) => _db = db;
+
+    public async Task<GetClientsResponse> GetAsync(GetClientsRequest request, CancellationToken ct)
+    {
+        var q = _db.Clients.AsQueryable();
+        if (!request.IncludeArchived)
+            q = q.Where(c => c.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(request.Search))
+        {
+            var s = request.Search.Trim();
+            q = q.Where(c =>
+                c.FullName.Contains(s) ||
+                (c.Passport != null && c.Passport.Contains(s)) ||
+                (c.Phone != null && c.Phone.Contains(s)));
+        }
+
+        var limit = Math.Clamp(request.Limit, 1, 2000);
+        var list = await q.OrderByDescending(c => c.IsActive).ThenBy(c => c.FullName).Take(limit)
+            .Select(c => new ClientDto(c.Id, c.FullName, c.Passport, c.Phone, c.Email, c.CreatedAt, c.IsActive))
+            .ToListAsync(ct);
+        return new GetClientsResponse(list);
+    }
+
+    public async Task<CreateClientResponse> CreateAsync(CreateClientRequest request, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(request.FullName))
+            throw new DomainException("VALIDATION", "ФИО обязательно.");
+
+        var client = new Client
+        {
+            FullName = request.FullName.Trim(),
+            Passport = string.IsNullOrWhiteSpace(request.Passport) ? null : request.Passport.Trim(),
+            Phone = string.IsNullOrWhiteSpace(request.Phone) ? null : request.Phone.Trim(),
+            Email = string.IsNullOrWhiteSpace(request.Email) ? null : request.Email.Trim(),
+            CreatedAt = DateTime.UtcNow,
+            IsActive = true
+        };
+        _db.Clients.Add(client);
+        await _db.SaveChangesAsync(ct);
+
+        return new CreateClientResponse(new ClientDto(
+            client.Id, client.FullName, client.Passport, client.Phone, client.Email, client.CreatedAt, client.IsActive));
+    }
+
+    public async Task DeleteAsync(DeleteClientRequest request, CancellationToken ct)
+    {
+        var client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == request.ClientId, ct)
+            ?? throw new DomainException("NOT_FOUND", "Клиент не найден.");
+
+        if (!client.IsActive)
+            throw new DomainException("VALIDATION", "Клиент уже находится в архиве.");
+
+        // Мягкое удаление — операции сохраняют ссылку на клиента
+        client.IsActive = false;
+        await _db.SaveChangesAsync(ct);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\CommandDispatcher.cs
+// ======================================================================
+using System.Text.Json;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using Microsoft.Extensions.Logging;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class CommandDispatcher
+{
+    private readonly AuthService _auth;
+    private readonly RateService _rates;
+    private readonly ClientService _clients;
+    private readonly OperationService _ops;
+    private readonly UserService _users;
+    private readonly ReportService _reports;
+    private readonly ILogger<CommandDispatcher> _log;
+
+    public CommandDispatcher(
+        AuthService auth, RateService rates, ClientService clients,
+        OperationService ops, UserService users, ReportService reports,
+        ILogger<CommandDispatcher> log)
+    {
+        _auth = auth; _rates = rates; _clients = clients;
+        _ops = ops; _users = users; _reports = reports; _log = log;
+    }
+
+    public static bool RequiresAuth(string command) =>
+        command != CommandNames.Ping &&
+        command != CommandNames.Login &&
+        command != CommandNames.GetPublicRates;
+
+    public async Task<ResponseEnvelope> DispatchAsync(
+        RequestEnvelope request, Session? session, CancellationToken ct)
+    {
+        try
+        {
+            object? result = request.Command switch
+            {
+                CommandNames.Ping => new { pong = true, utc = DateTime.UtcNow },
+
+                CommandNames.Login => await _auth.LoginAsync(Deserialize<LoginRequest>(request), ct),
+                CommandNames.Logout => HandleLogout(session),
+                CommandNames.GetCurrentUser => session!.User,
+
+                CommandNames.GetPublicRates => await _rates.GetPublicRatesAsync(ct),
+                CommandNames.GetCurrencies => await _rates.GetCurrenciesAsync(ct),
+                CommandNames.GetRates => await _rates.GetRatesAsync(ct),
+                CommandNames.UpdateRate => await _rates.UpdateRateAsync(
+                    Deserialize<UpdateRateRequest>(request), session!.User, ct),
+                CommandNames.RecalculateRates => await _rates.RecalculateAsync(session!.User, ct),
+
+                CommandNames.GetClients => await _clients.GetAsync(
+                    Deserialize<GetClientsRequest>(request), ct),
+                CommandNames.CreateClient => await _clients.CreateAsync(
+                    Deserialize<CreateClientRequest>(request), ct),
+                CommandNames.DeleteClient => await HandleDeleteClientAsync(request, ct),
+
+                CommandNames.CreateOperation => await _ops.CreateAsync(
+                    Deserialize<CreateOperationRequest>(request), session!.User, ct),
+                CommandNames.GetOperations => await _ops.GetAsync(
+                    Deserialize<GetOperationsRequest>(request), ct),
+                CommandNames.VoidOperation => await _ops.VoidAsync(
+                    Deserialize<VoidOperationRequest>(request), session!.User, ct),
+
+                CommandNames.GetReport => await _reports.GetAsync(
+                    Deserialize<GetReportRequest>(request), session!.User, ct),
+
+                CommandNames.GetRoles => await _users.GetRolesAsync(ct),
+                CommandNames.GetUsers => await _users.GetUsersAsync(session!.User, ct),
+                CommandNames.CreateUser => await _users.CreateAsync(
+                    Deserialize<CreateUserRequest>(request), session!.User, ct),
+                CommandNames.SetUserActive => await _users.SetActiveAsync(
+                    Deserialize<SetUserActiveRequest>(request), session!.User, ct),
+
+                _ => throw new DomainException("UNKNOWN_COMMAND", $"Неизвестная команда: {request.Command}")
+            };
+
+            return ResponseEnvelope.Ok(request.RequestId, result);
+        }
+        catch (DomainException ex)
+        {
+            return ResponseEnvelope.Fail(request.RequestId, ex.Code, ex.Message);
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Unhandled error in command {Command}", request.Command);
+            return ResponseEnvelope.Fail(request.RequestId, "INTERNAL", "Внутренняя ошибка сервера.");
+        }
+    }
+
+    private async Task<object?> HandleDeleteClientAsync(RequestEnvelope request, CancellationToken ct)
+    {
+        await _clients.DeleteAsync(Deserialize<DeleteClientRequest>(request), ct);
+        return new { ok = true };
+    }
+
+    private object? HandleLogout(Session? session)
+    {
+        if (session is not null) _auth.Logout(session.Token);
+        return new { ok = true };
+    }
+
+    private static T Deserialize<T>(RequestEnvelope request)
+    {
+        if (request.Payload is null)
+            throw new DomainException("BAD_REQUEST", "Отсутствует тело запроса.");
+
+        var obj = request.Payload.Value.Deserialize<T>(JsonDefaults.Options);
+        return obj ?? throw new DomainException("BAD_REQUEST", "Некорректное тело запроса.");
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\DomainException.cs
+// ======================================================================
+namespace CurrencyExchange.Server.Services;
+
+public sealed class DomainException : Exception
+{
+    public string Code { get; }
+    public DomainException(string code, string message) : base(message) => Code = code;
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\NbrbRateService.cs
+// ======================================================================
+using System.Net.Http.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Extensions.Logging;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class NbrbRateDto
+{
+    [JsonPropertyName("Cur_ID")]          public int Cur_ID { get; set; }
+    [JsonPropertyName("Date")]            public DateTime Date { get; set; }
+    [JsonPropertyName("Cur_Abbreviation")] public string Cur_Abbreviation { get; set; } = "";
+    [JsonPropertyName("Cur_Scale")]       public int Cur_Scale { get; set; }
+    [JsonPropertyName("Cur_Name")]        public string Cur_Name { get; set; } = "";
+    [JsonPropertyName("Cur_OfficialRate")] public decimal Cur_OfficialRate { get; set; }
+}
+
+public sealed class NbrbRateService
+{
+    private const string Url = "https://api.nbrb.by/exrates/rates?periodicity=0";
+    private readonly HttpClient _http;
+    private readonly ILogger<NbrbRateService> _log;
+
+    public NbrbRateService(HttpClient http, ILogger<NbrbRateService> log)
+    {
+        _http = http;
+        _http.Timeout = TimeSpan.FromSeconds(15);
+        _log = log;
+    }
+
+    public async Task<IReadOnlyList<NbrbRateDto>> GetRatesAsync(CancellationToken ct)
+    {
+        try
+        {
+            var list = await _http.GetFromJsonAsync<List<NbrbRateDto>>(Url, ct);
+            if (list is null || list.Count == 0)
+                throw new InvalidOperationException("NBRB returned empty response.");
+
+            _log.LogInformation("Fetched {Count} rates from NBRB.", list.Count);
+            return list;
+        }
+        catch (Exception ex)
+        {
+            _log.LogError(ex, "Failed to fetch NBRB rates.");
+            throw;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\OperationService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Data.Entities;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Enums;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class OperationService
+{
+    private readonly AppDbContext _db;
+    public OperationService(AppDbContext db) => _db = db;
+
+    public async Task<CreateOperationResponse> CreateAsync(
+        CreateOperationRequest request, UserDto user, CancellationToken ct)
+    {
+        if (request.Amount <= 0)
+            throw new DomainException("VALIDATION", "Сумма должна быть положительной.");
+
+        Client? client = null;
+        if (request.ClientId.HasValue)
+        {
+            client = await _db.Clients.FirstOrDefaultAsync(c => c.Id == request.ClientId && c.IsActive, ct)
+                ?? throw new DomainException("NOT_FOUND", "Клиент не найден или находится в архиве.");
+        }
+
+        var rate = await _db.ExchangeRates
+            .Include(r => r.Currency)
+            .FirstOrDefaultAsync(r => r.CurrencyId == request.CurrencyId, ct)
+            ?? throw new DomainException("NOT_FOUND", "Курс для выбранной валюты не задан.");
+
+        if (!rate.Currency.IsActive)
+            throw new DomainException("VALIDATION", "Валюта неактивна.");
+
+        var appliedRate = request.Type == OperationType.Buy ? rate.BuyRate : rate.SellRate;
+        var amountByn = Math.Round(request.Amount * appliedRate, 2, MidpointRounding.AwayFromZero);
+
+        if (user.OperationLimitByn.HasValue && amountByn > user.OperationLimitByn.Value)
+            throw new DomainException("LIMIT_EXCEEDED", $"Превышен лимит операции. Ваш лимит: {user.OperationLimitByn.Value:N2} BYN, сумма операции: {amountByn:N2} BYN. Обратитесь к менеджеру.");
+
+        var op = new Operation
+        {
+            ClientId = client?.Id,
+            CurrencyId = rate.CurrencyId,
+            Type = request.Type,
+            Amount = request.Amount,
+            Rate = appliedRate,
+            AmountByn = amountByn,
+            UserId = user.Id,
+            CreatedAt = DateTime.UtcNow,
+            Comment = string.IsNullOrWhiteSpace(request.Comment) ? null : request.Comment.Trim()
+        };
+        _db.Operations.Add(op);
+        await _db.SaveChangesAsync(ct);
+
+        var created = await _db.Operations
+            .Include(o => o.Client).Include(o => o.Currency)
+            .Include(o => o.User).Include(o => o.VoidedByUser)
+            .FirstAsync(o => o.Id == op.Id, ct);
+
+        return new CreateOperationResponse(MapToDto(created));
+    }
+
+    public async Task<GetOperationsResponse> GetAsync(GetOperationsRequest request, CancellationToken ct)
+    {
+        var q = _db.Operations
+            .Include(o => o.Client)
+            .Include(o => o.Currency)
+            .Include(o => o.User)
+            .Include(o => o.VoidedByUser)
+            .Where(o => o.CreatedAt >= request.FromUtc && o.CreatedAt <= request.ToUtc);
+
+        if (request.ClientId.HasValue)     q = q.Where(o => o.ClientId == request.ClientId);
+        if (request.CurrencyId.HasValue)   q = q.Where(o => o.CurrencyId == request.CurrencyId);
+        if (request.Type.HasValue)         q = q.Where(o => o.Type == request.Type.Value);
+        if (!request.IncludeVoided)        q = q.Where(o => !o.IsVoided);
+
+        if (!string.IsNullOrWhiteSpace(request.SearchText))
+        {
+            var s = request.SearchText.Trim();
+            q = q.Where(o =>
+                (o.Client != null && o.Client.FullName.Contains(s)) ||
+                (o.Comment != null && o.Comment.Contains(s)) ||
+                o.User.Login.Contains(s));
+        }
+
+        var limit = Math.Clamp(request.Limit, 1, 5000);
+        var list = await q.OrderByDescending(o => o.CreatedAt).Take(limit).ToListAsync(ct);
+        return new GetOperationsResponse(list.Select(MapToDto).ToList());
+    }
+
+    public async Task<OperationDto> VoidAsync(VoidOperationRequest request, UserDto user, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(user);
+
+        if (string.IsNullOrWhiteSpace(request.Reason) || request.Reason.Trim().Length < 5)
+            throw new DomainException("VALIDATION", "Укажите причину аннулирования (не менее 5 символов).");
+
+        var op = await _db.Operations
+            .Include(o => o.Client).Include(o => o.Currency)
+            .Include(o => o.User).Include(o => o.VoidedByUser)
+            .FirstOrDefaultAsync(o => o.Id == request.OperationId, ct)
+            ?? throw new DomainException("NOT_FOUND", "Операция не найдена.");
+
+        if (op.IsVoided)
+            throw new DomainException("VALIDATION", "Операция уже аннулирована.");
+
+        op.IsVoided = true;
+        op.VoidedAt = DateTime.UtcNow;
+        op.VoidedByUserId = user.Id;
+        op.VoidReason = request.Reason.Trim();
+        await _db.SaveChangesAsync(ct);
+
+        // Перечитать, чтобы в DTO попал VoidedByLogin
+        var updated = await _db.Operations
+            .Include(o => o.Client).Include(o => o.Currency)
+            .Include(o => o.User).Include(o => o.VoidedByUser)
+            .FirstAsync(o => o.Id == op.Id, ct);
+
+        return MapToDto(updated);
+    }
+
+    private static OperationDto MapToDto(Operation o) =>
+        new(o.Id,
+            $"ВО-{o.CreatedAt.Year}-{o.Id:D6}",
+            o.ClientId,
+            o.Client?.FullName,
+            o.CurrencyId,
+            o.Currency.Code,
+            o.Type,
+            o.Amount,
+            o.Rate,
+            o.AmountByn,
+            o.UserId,
+            o.User.Login,
+            o.CreatedAt,
+            o.Comment,
+            o.IsVoided,
+            o.VoidedAt,
+            o.VoidedByUser?.Login,
+            o.VoidReason);
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\RateService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Data.Entities;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Protocol;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class RateService
+{
+    private readonly AppDbContext _db;
+    private readonly RateUpdateService _updater;
+
+    public RateService(AppDbContext db, RateUpdateService updater)
+    {
+        _db = db;
+        _updater = updater;
+    }
+
+    public async Task<GetCurrenciesResponse> GetCurrenciesAsync(CancellationToken ct)
+    {
+        var list = await _db.Currencies
+            .OrderBy(c => c.Code)
+            .Select(c => new CurrencyDto(
+                c.Id, c.Code, c.Name, c.Symbol, c.IsActive,
+                c.RatePer, c.BuyMarginPercent, c.SellMarginPercent))
+            .ToListAsync(ct);
+        return new GetCurrenciesResponse(list);
+    }
+
+    public async Task<GetRatesResponse> GetRatesAsync(CancellationToken ct)
+    {
+        var list = await _db.ExchangeRates
+            .Include(r => r.Currency)
+            .Include(r => r.UpdatedByUser)
+            .OrderBy(r => r.Currency.Code)
+            .Select(r => new ExchangeRateDto(
+                r.CurrencyId,
+                r.Currency.Code,
+                r.Currency.Name,
+                r.Currency.RatePer,
+                r.NbrbRate,
+                r.NbrbRateDate,
+                r.BuyRate,
+                r.SellRate,
+                r.UpdatedAt,
+                r.UpdatedByUser != null ? r.UpdatedByUser.Login : null,
+                r.UpdatedByUserId == null))
+            .ToListAsync(ct);
+        return new GetRatesResponse(list);
+    }
+
+    /// <summary>Публичные курсы — без токена, для калькулятора.</summary>
+    public async Task<GetRatesResponse> GetPublicRatesAsync(CancellationToken ct)
+    {
+        var list = await _db.ExchangeRates
+            .Include(r => r.Currency)
+            .Where(r => r.Currency.IsActive && r.Currency.Code != "BYN")
+            .OrderBy(r => r.Currency.Code)
+            .Select(r => new ExchangeRateDto(
+                r.CurrencyId,
+                r.Currency.Code,
+                r.Currency.Name,
+                r.Currency.RatePer,
+                r.NbrbRate,
+                r.NbrbRateDate,
+                r.BuyRate,
+                r.SellRate,
+                r.UpdatedAt,
+                null,
+                true))
+            .ToListAsync(ct);
+        return new GetRatesResponse(list);
+    }
+
+    public async Task<UpdateRateResponse> UpdateRateAsync(
+        UpdateRateRequest request, UserDto user, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(user);
+
+        if (request.BuyRate <= 0 || request.SellRate <= 0)
+            throw new DomainException("VALIDATION", "Курсы должны быть положительными.");
+        if (request.BuyRate > request.SellRate)
+            throw new DomainException("VALIDATION", "Курс покупки не должен превышать курс продажи.");
+
+        var rate = await _db.ExchangeRates
+            .Include(r => r.Currency)
+            .FirstOrDefaultAsync(r => r.CurrencyId == request.CurrencyId, ct)
+            ?? throw new DomainException("NOT_FOUND", "Валюта не найдена.");
+
+        // Проверка коридора: отклонение от НБРБ не должно превышать 10% в любую сторону
+        if (rate.NbrbRate > 0)
+        {
+            var deviationBuy  = Math.Abs(rate.BuyRate  - request.BuyRate)  / rate.NbrbRate * 100m;
+            var deviationSell = Math.Abs(rate.SellRate - request.SellRate) / rate.NbrbRate * 100m;
+            if (deviationBuy > 10m || deviationSell > 10m)
+                throw new DomainException("VALIDATION",
+                    "Отклонение от официального курса НБРБ не должно превышать 10%.");
+        }
+
+        rate.BuyRate = request.BuyRate;
+        rate.SellRate = request.SellRate;
+        rate.UpdatedAt = DateTime.UtcNow;
+        rate.UpdatedByUserId = user.Id;
+        await _db.SaveChangesAsync(ct);
+
+        return new UpdateRateResponse(new ExchangeRateDto(
+            rate.CurrencyId, rate.Currency.Code, rate.Currency.Name,
+            rate.Currency.RatePer, rate.NbrbRate, rate.NbrbRateDate,
+            rate.BuyRate, rate.SellRate, rate.UpdatedAt, user.Login, false));
+    }
+
+    public async Task<GetRatesResponse> RecalculateAsync(UserDto user, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(user);
+        await _updater.UpdateFromNbrbAsync(ct);
+        return await GetRatesAsync(ct);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\RateUpdateService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class RateUpdateService
+{
+    private readonly AppDbContext _db;
+    private readonly NbrbRateService _nbrb;
+    private readonly ILogger<RateUpdateService> _log;
+
+    public RateUpdateService(AppDbContext db, NbrbRateService nbrb, ILogger<RateUpdateService> log)
+    {
+        _db = db;
+        _nbrb = nbrb;
+        _log = log;
+    }
+
+    public async Task UpdateFromNbrbAsync(CancellationToken ct)
+    {
+        var nbrbRates = await _nbrb.GetRatesAsync(ct);
+        var byCode = nbrbRates
+            .GroupBy(r => r.Cur_Abbreviation)
+            .ToDictionary(g => g.Key, g => g.First());
+
+        var currencies = await _db.Currencies
+            .Include(c => c.Rate)
+            .Where(c => c.Code != "BYN" && c.IsActive)
+            .ToListAsync(ct);
+
+        var updated = 0;
+        foreach (var cur in currencies)
+        {
+            if (!byCode.TryGetValue(cur.Code, out var nbrb))
+            {
+                _log.LogWarning("NBRB rate not found for currency {Code}, skipping.", cur.Code);
+                continue;
+            }
+
+            // НБРБ даёт Cur_OfficialRate за Cur_Scale единиц → приводим к 1 единице
+            var perUnit = nbrb.Cur_OfficialRate / nbrb.Cur_Scale;
+
+            var buyRate  = Math.Round(perUnit * (1 - cur.BuyMarginPercent  / 100m), 4);
+            var sellRate = Math.Round(perUnit * (1 + cur.SellMarginPercent / 100m), 4);
+
+            if (cur.Rate is null)
+            {
+                cur.Rate = new Data.Entities.ExchangeRate { CurrencyId = cur.Id };
+                _db.ExchangeRates.Add(cur.Rate);
+            }
+
+            cur.Rate.NbrbRate      = Math.Round(perUnit, 6);
+            cur.Rate.NbrbRateDate  = nbrb.Date;
+            cur.Rate.BuyRate       = buyRate;
+            cur.Rate.SellRate      = sellRate;
+            cur.Rate.UpdatedAt     = DateTime.UtcNow;
+            cur.Rate.UpdatedByUserId = null; // автоматическое обновление
+
+            updated++;
+            _log.LogInformation(
+                "{Code}: NBRB {NbrbRate:F6} → Buy {BuyRate:F4} / Sell {SellRate:F4}",
+                cur.Code, perUnit, buyRate, sellRate);
+        }
+
+        await _db.SaveChangesAsync(ct);
+        _log.LogInformation("Auto-update complete. {Count} currencies updated.", updated);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\ReportService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class ReportService
+{
+    private readonly AppDbContext _db;
+    public ReportService(AppDbContext db) => _db = db;
+
+    public async Task<GetReportResponse> GetAsync(GetReportRequest request, UserDto user, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(user);
+
+        if (request.FromUtc > request.ToUtc)
+            throw new DomainException("VALIDATION", "Дата начала больше даты окончания.");
+
+        var q = _db.Operations
+            .Where(o => o.CreatedAt >= request.FromUtc && o.CreatedAt <= request.ToUtc && !o.IsVoided);
+
+        if (request.CurrencyId.HasValue)
+            q = q.Where(o => o.CurrencyId == request.CurrencyId.Value);
+
+        var totals = await q
+            .GroupBy(o => o.Currency.Code)
+            .Select(g => new ReportCurrencyTotal(
+                g.Key,
+                g.Sum(o => o.Amount),
+                g.Sum(o => o.AmountByn),
+                g.Count()))
+            .ToListAsync(ct);
+
+        var total = await q.CountAsync(ct);
+        return new GetReportResponse(totals, total);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\Session.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+using System.Security.Cryptography;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class Session
+{
+    public string Token { get; }
+    public UserDto User { get; }
+    public DateTime ExpiresAt { get; }
+
+    public Session(string token, UserDto user, DateTime expiresAt)
+    {
+        Token = token;
+        User = user;
+        ExpiresAt = expiresAt;
+    }
+}
+
+public sealed class SessionManager
+{
+    private static readonly TimeSpan Ttl = TimeSpan.FromHours(8);
+    private readonly Dictionary<string, Session> _map = new();
+    private readonly object _lock = new();
+
+    public Session Create(UserDto user)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .Replace("/", "_").Replace("+", "-").TrimEnd('=');
+        var session = new Session(token, user, DateTime.UtcNow.Add(Ttl));
+        lock (_lock) { _map[token] = session; }
+        return session;
+    }
+
+    public Session? Get(string token)
+    {
+        lock (_lock)
+        {
+            if (!_map.TryGetValue(token, out var s)) return null;
+            if (s.ExpiresAt <= DateTime.UtcNow) { _map.Remove(token); return null; }
+            return s;
+        }
+    }
+
+    public void Remove(string token)
+    {
+        lock (_lock) { _map.Remove(token); }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Services\UserService.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Data.Entities;
+using CurrencyExchange.Shared.DTOs;
+using CurrencyExchange.Shared.Requests;
+using CurrencyExchange.Shared.Responses;
+using CurrencyExchange.Shared.Security;
+using Microsoft.EntityFrameworkCore;
+
+namespace CurrencyExchange.Server.Services;
+
+public sealed class UserService
+{
+    private readonly AppDbContext _db;
+
+    public UserService(AppDbContext db) => _db = db;
+
+    public async Task<GetRolesResponse> GetRolesAsync(CancellationToken ct)
+    {
+        var list = await _db.Roles
+            .OrderBy(r => r.Id)
+            .Select(r => new RoleDto(r.Id, r.Name, r.DisplayName))
+            .ToListAsync(ct);
+        return new GetRolesResponse(list);
+    }
+
+    public async Task<GetUsersResponse> GetUsersAsync(UserDto currentUser, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(currentUser);
+
+        var list = await _db.Users
+            .Include(u => u.Role)
+            .OrderBy(u => u.Login)
+            .Select(u => new UserDto(
+                u.Id, u.Login, u.FullName, u.RoleId,
+                u.Role.Name, u.Role.DisplayName, u.IsActive, u.OperationLimitByn))
+            .ToListAsync(ct);
+        return new GetUsersResponse(list);
+    }
+
+    public async Task<UserDto> CreateAsync(
+        CreateUserRequest request, UserDto currentUser, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(currentUser);
+
+        if (string.IsNullOrWhiteSpace(request.Login) || request.Login.Length < 3)
+            throw new DomainException("VALIDATION", "Логин должен быть не короче 3 символов.");
+        if (string.IsNullOrEmpty(request.Password) || request.Password.Length < 6)
+            throw new DomainException("VALIDATION", "Пароль должен быть не короче 6 символов.");
+        if (string.IsNullOrWhiteSpace(request.FullName))
+            throw new DomainException("VALIDATION", "ФИО обязательно.");
+        if (await _db.Users.AnyAsync(u => u.Login == request.Login, ct))
+            throw new DomainException("CONFLICT", "Пользователь с таким логином уже существует.");
+
+        var role = await _db.Roles.FirstOrDefaultAsync(r => r.Id == request.RoleId, ct)
+            ?? throw new DomainException("NOT_FOUND", "Роль не найдена.");
+
+        var (hash, salt) = PasswordHasher.Create(request.Password);
+        var user = new User
+        {
+            Login = request.Login.Trim(),
+            FullName = request.FullName.Trim(),
+            PasswordHash = hash,
+            PasswordSalt = salt,
+            RoleId = request.RoleId,
+            IsActive = true,
+            CreatedAt = DateTime.UtcNow
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(ct);
+
+        return new UserDto(
+            user.Id, user.Login, user.FullName, user.RoleId,
+            role.Name, role.DisplayName, user.IsActive, user.OperationLimitByn);
+    }
+
+    public async Task<UserDto> SetActiveAsync(
+        SetUserActiveRequest request, UserDto currentUser, CancellationToken ct)
+    {
+        AuthService.RequireAdmin(currentUser);
+
+        if (request.UserId == currentUser.Id && !request.IsActive)
+            throw new DomainException("VALIDATION", "Нельзя деактивировать самого себя.");
+
+        var user = await _db.Users
+            .Include(u => u.Role)
+            .FirstOrDefaultAsync(u => u.Id == request.UserId, ct)
+            ?? throw new DomainException("NOT_FOUND", "Пользователь не найден.");
+
+        user.IsActive = request.IsActive;
+        await _db.SaveChangesAsync(ct);
+
+        return new UserDto(
+            user.Id, user.Login, user.FullName, user.RoleId,
+            user.Role.Name, user.Role.DisplayName, user.IsActive, user.OperationLimitByn);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\Program.cs
+// ======================================================================
+using CurrencyExchange.Data;
+using CurrencyExchange.Server;
+using CurrencyExchange.Server.BackgroundServices;
+using CurrencyExchange.Server.Networking;
+using CurrencyExchange.Server.Services;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Configuration.AddJsonFile("appsettings.json", optional: false, reloadOnChange: false);
+
+var connectionString = builder.Configuration.GetConnectionString("Default")
+    ?? throw new InvalidOperationException("ConnectionStrings:Default is not configured.");
+
+builder.Services.Configure<ServerOptions>(builder.Configuration.GetSection("Server"));
+
+builder.Services.AddDbContext<AppDbContext>(opt => opt.UseSqlServer(connectionString));
+
+// HTTP client для API НБРБ
+builder.Services.AddHttpClient<NbrbRateService>();
+
+builder.Services.AddSingleton<SessionManager>();
+builder.Services.AddSingleton<TcpServer>();
+
+builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<RateService>();
+builder.Services.AddScoped<RateUpdateService>();
+builder.Services.AddScoped<ClientService>();
+builder.Services.AddScoped<OperationService>();
+builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<ReportService>();
+builder.Services.AddScoped<CommandDispatcher>();
+
+builder.Services.AddHostedService<RateUpdateBackgroundService>();
+
+using var host = builder.Build();
+
+// Миграции + seed
+using (var scope = host.Services.CreateScope())
+{
+    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    await db.Database.MigrateAsync();
+    await DbSeeder.SeedAsync(db);
+}
+
+var server = host.Services.GetRequiredService<TcpServer>();
+using var cts = new CancellationTokenSource();
+
+Console.CancelKeyPress += (_, e) => { e.Cancel = true; cts.Cancel(); };
+
+Console.WriteLine("Press Ctrl+C to stop the server.");
+await server.RunAsync(cts.Token);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Server\ServerOptions.cs
+// ======================================================================
+namespace CurrencyExchange.Server;
+
+public sealed class ServerOptions
+{
+    public int Port { get; set; } = 5555;
+    public string BindAddress { get; set; } = "0.0.0.0";
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\ClientDto.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record ClientDto(
+    int Id,
+    string FullName,
+    string? Passport,
+    string? Phone,
+    string? Email,
+    DateTime CreatedAt,
+    bool IsActive);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\CurrencyDto.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record CurrencyDto(
+    int Id,
+    string Code,
+    string Name,
+    string? Symbol,
+    bool IsActive,
+    int RatePer,
+    decimal BuyMarginPercent,
+    decimal SellMarginPercent);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\ExchangeRateDto.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record ExchangeRateDto(
+    int CurrencyId,
+    string CurrencyCode,
+    string CurrencyName,
+    int RatePer,
+    decimal NbrbRate,
+    DateTime? NbrbRateDate,
+    decimal BuyRate,
+    decimal SellRate,
+    DateTime UpdatedAt,
+    string? UpdatedByLogin,
+    bool IsAutoUpdated);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\OperationDto.cs
+// ======================================================================
+using CurrencyExchange.Shared.Enums;
+
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record OperationDto(
+    int Id,
+    string OperationNumber,
+    int? ClientId,
+    string? ClientFullName,
+    int CurrencyId,
+    string CurrencyCode,
+    OperationType Type,
+    decimal Amount,
+    decimal Rate,
+    decimal AmountByn,
+    int UserId,
+    string UserLogin,
+    DateTime CreatedAt,
+    string? Comment,
+    bool IsVoided,
+    DateTime? VoidedAt,
+    string? VoidedByLogin,
+    string? VoidReason);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\RoleDto.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record RoleDto(int Id, string Name, string DisplayName);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\SessionDto.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record SessionDto(string Token, UserDto User, DateTime ExpiresAt);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\DTOs\UserDto.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.DTOs;
+
+public sealed record UserDto(
+    int Id,
+    string Login,
+    string FullName,
+    int RoleId,
+    string RoleName,
+    string RoleDisplayName,
+    bool IsActive,
+    decimal? OperationLimitByn);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Enums\OperationType.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Enums;
+
+public enum OperationType
+{
+    // Банк покупает иностранную валюту у клиента по BuyRate.
+    Buy = 1,
+    // Банк продаёт иностранную валюту клиенту по SellRate.
+    Sell = 2
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Protocol\CommandNames.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Protocol;
+
+public static class CommandNames
+{
+    public const string Ping = "Ping";
+    public const string Login = "Login";
+    public const string Logout = "Logout";
+    public const string GetCurrentUser = "GetCurrentUser";
+
+    public const string GetCurrencies = "GetCurrencies";
+    public const string GetRates = "GetRates";
+    public const string UpdateRate = "UpdateRate";
+
+    public const string GetClients = "GetClients";
+    public const string CreateClient = "CreateClient";
+    public const string UpdateClient = "UpdateClient";
+    public const string DeleteClient = "DeleteClient";
+
+    public const string CreateOperation = "CreateOperation";
+    public const string GetOperations = "GetOperations";
+    public const string GetReport = "GetReport";
+    public const string VoidOperation = "VoidOperation";
+
+    public const string GetUsers = "GetUsers";
+    public const string CreateUser = "CreateUser";
+    public const string SetUserActive = "SetUserActive";
+    public const string GetRoles = "GetRoles";
+
+    public const string GetPublicRates = "GetPublicRates";
+    public const string RecalculateRates = "RecalculateRates";
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Protocol\FrameProtocol.cs
+// ======================================================================
+using System.Buffers.Binary;
+using System.Text.Json;
+
+namespace CurrencyExchange.Shared.Protocol;
+
+public static class FrameProtocol
+{
+    public const int MaxFrameBytes = 4 * 1024 * 1024;
+
+    public static async Task WriteAsync(Stream stream, object message, CancellationToken ct = default)
+    {
+        var json = JsonSerializer.SerializeToUtf8Bytes(message, JsonDefaults.Options);
+        if (json.Length <= 0 || json.Length > MaxFrameBytes)
+            throw new InvalidOperationException($"Invalid frame size: {json.Length}.");
+
+        var header = new byte[4];
+        BinaryPrimitives.WriteInt32BigEndian(header, json.Length);
+
+        await stream.WriteAsync(header, ct);
+        await stream.WriteAsync(json, ct);
+        await stream.FlushAsync(ct);
+    }
+
+    public static async Task<T> ReadAsync<T>(Stream stream, CancellationToken ct = default)
+    {
+        var header = new byte[4];
+        await ReadExactlyAsync(stream, header, ct);
+
+        var length = BinaryPrimitives.ReadInt32BigEndian(header);
+        if (length <= 0 || length > MaxFrameBytes)
+            throw new InvalidOperationException($"Invalid frame length: {length}.");
+
+        var body = new byte[length];
+        await ReadExactlyAsync(stream, body, ct);
+
+        var msg = JsonSerializer.Deserialize<T>(body, JsonDefaults.Options);
+        return msg ?? throw new InvalidOperationException("Empty frame payload.");
+    }
+
+    private static async Task ReadExactlyAsync(Stream stream, Memory<byte> buffer, CancellationToken ct)
+    {
+        var total = 0;
+        while (total < buffer.Length)
+        {
+            var n = await stream.ReadAsync(buffer[total..], ct);
+            if (n == 0) throw new EndOfStreamException("Connection closed by remote host.");
+            total += n;
+        }
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Protocol\JsonDefaults.cs
+// ======================================================================
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace CurrencyExchange.Shared.Protocol;
+
+public static class JsonDefaults
+{
+    public static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
+        Converters = { new JsonStringEnumConverter() }
+    };
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Protocol\RequestEnvelope.cs
+// ======================================================================
+using System.Text.Json;
+
+namespace CurrencyExchange.Shared.Protocol;
+
+public sealed class RequestEnvelope
+{
+    public Guid RequestId { get; set; } = Guid.NewGuid();
+    public string Command { get; set; } = string.Empty;
+    public string? Token { get; set; }
+    public JsonElement? Payload { get; set; }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Protocol\ResponseEnvelope.cs
+// ======================================================================
+using System.Text.Json;
+
+namespace CurrencyExchange.Shared.Protocol;
+
+public sealed class ResponseEnvelope
+{
+    public Guid RequestId { get; set; }
+    public bool Success { get; set; }
+    public string? ErrorCode { get; set; }
+    public string? Message { get; set; }
+    public JsonElement? Payload { get; set; }
+
+    public static ResponseEnvelope Ok(Guid id, object? payload = null) => new()
+    {
+        RequestId = id,
+        Success = true,
+        Payload = payload is null ? null : ToElement(payload)
+    };
+
+    public static ResponseEnvelope Fail(Guid id, string errorCode, string message) => new()
+    {
+        RequestId = id,
+        Success = false,
+        ErrorCode = errorCode,
+        Message = message
+    };
+
+    private static JsonElement ToElement(object payload) =>
+        JsonSerializer.SerializeToElement(payload, JsonDefaults.Options);
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Protocol\RoleNames.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Protocol;
+
+public static class RoleNames
+{
+    public const string Administrator = "Administrator";
+    public const string Operator = "Operator";
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\CreateClientRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record CreateClientRequest(
+    string FullName,
+    string? Passport,
+    string? Phone,
+    string? Email);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\CreateOperationRequest.cs
+// ======================================================================
+using CurrencyExchange.Shared.Enums;
+
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record CreateOperationRequest(
+    int? ClientId,
+    int CurrencyId,
+    OperationType Type,
+    decimal Amount,
+    string? Comment);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\CreateUserRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record CreateUserRequest(
+    string Login,
+    string Password,
+    string FullName,
+    int RoleId);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\DeleteClientRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record DeleteClientRequest(int ClientId);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\GetClientsRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record GetClientsRequest(
+    string? Search,
+    bool IncludeArchived = false,
+    int Limit = 500);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\GetOperationsRequest.cs
+// ======================================================================
+using CurrencyExchange.Shared.Enums;
+
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record GetOperationsRequest(
+    DateTime FromUtc,
+    DateTime ToUtc,
+    int? ClientId = null,
+    int? CurrencyId = null,
+    OperationType? Type = null,
+    string? SearchText = null,
+    bool IncludeVoided = true,
+    int Limit = 1000);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\GetReportRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record GetReportRequest(
+    DateTime FromUtc,
+    DateTime ToUtc,
+    int? CurrencyId = null);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\LoginRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record LoginRequest(string Login, string Password);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\SetUserActiveRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record SetUserActiveRequest(int UserId, bool IsActive);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\UpdateRateRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record UpdateRateRequest(int CurrencyId, decimal BuyRate, decimal SellRate);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Requests\VoidOperationRequest.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Requests;
+
+public sealed record VoidOperationRequest(int OperationId, string Reason);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\CreateClientResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record CreateClientResponse(ClientDto Client);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\CreateOperationResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record CreateOperationResponse(OperationDto Operation);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetClientsResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record GetClientsResponse(IReadOnlyList<ClientDto> Clients);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetCurrenciesResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record GetCurrenciesResponse(IReadOnlyList<CurrencyDto> Currencies);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetOperationsResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record GetOperationsResponse(IReadOnlyList<OperationDto> Operations);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetRatesResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record GetRatesResponse(IReadOnlyList<ExchangeRateDto> Rates);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetReportResponse.cs
+// ======================================================================
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record ReportCurrencyTotal(
+    string CurrencyCode,
+    decimal TotalAmount,
+    decimal TotalAmountByn,
+    int OperationCount);
+
+public sealed record GetReportResponse(
+    IReadOnlyList<ReportCurrencyTotal> Totals,
+    int TotalOperationCount);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetRolesResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record GetRolesResponse(IReadOnlyList<RoleDto> Roles);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\GetUsersResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record GetUsersResponse(IReadOnlyList<UserDto> Users);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\LoginResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record LoginResponse(SessionDto Session);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Responses\UpdateRateResponse.cs
+// ======================================================================
+using CurrencyExchange.Shared.DTOs;
+
+namespace CurrencyExchange.Shared.Responses;
+
+public sealed record UpdateRateResponse(ExchangeRateDto Rate);
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Security\PasswordHasher.cs
+// ======================================================================
+using System.Security.Cryptography;
+
+namespace CurrencyExchange.Shared.Security;
+
+public static class PasswordHasher
+{
+    private const int SaltSize = 16;
+    private const int KeySize = 32;
+    private const int Iterations = 100_000;
+
+    public static (string HashBase64, string SaltBase64) Create(string password)
+    {
+        if (string.IsNullOrEmpty(password))
+            throw new ArgumentException("Password is empty.", nameof(password));
+
+        var salt = RandomNumberGenerator.GetBytes(SaltSize);
+        var key = Rfc2898DeriveBytes.Pbkdf2(
+            password, salt, Iterations, HashAlgorithmName.SHA256, KeySize);
+
+        return (Convert.ToBase64String(key), Convert.ToBase64String(salt));
+    }
+
+    public static bool Verify(string password, string hashBase64, string saltBase64)
+    {
+        var salt = Convert.FromBase64String(saltBase64);
+        var expected = Convert.FromBase64String(hashBase64);
+        var actual = Rfc2898DeriveBytes.Pbkdf2(
+            password, salt, Iterations, HashAlgorithmName.SHA256, expected.Length);
+
+        return CryptographicOperations.FixedTimeEquals(expected, actual);
+    }
+}
+
+// ======================================================================
+// ФАЙЛ: src\CurrencyExchange.Shared\Class1.cs
+// ======================================================================
+namespace CurrencyExchange.Shared;
+
+public class Class1
+{
+
+}
